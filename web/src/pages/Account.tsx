@@ -4,6 +4,9 @@ import { useAuth } from '@/auth/AuthProvider'
 import { supabase } from '@/lib/supabase'
 import { config, deleteAccountUrl, deletionRequestHref, privacyUrl, supportEmail } from '@/lib/config'
 import { useSchoolName } from '@/hooks/useSchoolName'
+import { useServerCompat } from '@/components/ServerCompat'
+import { aboutThisApp } from '@/lib/aboutApp'
+import { APP_BUILD, APP_VERSION, platform } from '@/offline/device'
 
 /**
  * Change my own password.
@@ -30,6 +33,9 @@ import { useSchoolName } from '@/hooks/useSchoolName'
  * page every role reaches. The request is an email, written out for them,
  * because a login belongs to a school: the school is asked before anything is
  * removed, and a login with history is switched off rather than deleted (0094).
+ *
+ * UNDER BOTH, WHICH APP THIS IS: version, website / Android / Windows, build
+ * and database (lib/aboutApp.ts), for support to ask for.
  */
 export function Account() {
   const { session, profile, setPassword, signOut } = useAuth()
@@ -43,6 +49,7 @@ export function Account() {
 
   const email = session?.user?.email ?? ''
   const schoolName = useSchoolName()
+  const { compat } = useServerCompat()
   // The build-time placeholder is not the school's name; the email asks for it instead.
   const knownSchool = schoolName === config.schoolNameFallback ? null : schoolName
   // A parent has no profile row (they are not staff), so this is how the Back
@@ -208,6 +215,10 @@ export function Account() {
             </p>
           </section>
         )}
+
+        <p className="px-1 text-center text-xs text-slate-500">
+          {aboutThisApp({ version: APP_VERSION, build: APP_BUILD, platform: platform(), compat })}
+        </p>
       </div>
     </div>
   )
