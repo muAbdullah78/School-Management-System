@@ -52,8 +52,15 @@ screen says "Working offline" for a moment first, so **Change address** can
 still be pressed. A typo has never answered, so it still comes back here with
 the reason.
 
-The decisions are checked in Chromium by `node scripts/check-desktop-offline.mjs`
-(run by hand; it needs Playwright).
+The copy is the whole app, every screen included: the first time the program
+opens with the internet on, the service worker fetches every file of the app,
+including screens nobody has opened yet, and each update replaces them. So
+"opened once with the internet" is all a new computer needs before it can work
+offline.
+
+The decisions are checked in Chromium by `node scripts/check-desktop-offline.mjs`,
+and the offline copy by `node scripts/check-offline-screens.mjs` (both run by
+hand; they need Playwright).
 
 ## Build the installer
 

@@ -32,6 +32,7 @@
 // sending never reports its own failure.
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { APP_BUILD, APP_VERSION, platform } from '@/offline/device'
+import { CHUNK_ERROR } from './chunks'
 
 export type ReportKind = 'crash' | 'error' | 'rejection' | 'sync'
 
@@ -68,7 +69,9 @@ const NOISE: RegExp[] = [
   /^Script error\.?$/i,
   /failed to fetch|networkerror|load failed|network request failed|network connection was lost|err_network|err_internet_disconnected/i,
   /aborterror|the operation was aborted|signal is aborted|user aborted/i,
-  /dynamically imported module|importing a module script failed|chunkloaderror|loading chunk [\w-]+ failed|unable to preload css/i,
+  // A file from an older deploy, or never fetched before the connection went
+  // (lib/chunks.ts): the app reloads itself or says so.
+  CHUNK_ERROR,
   /non-error promise rejection captured/i,
 ]
 const EXTENSION = /(chrome|moz|safari(-web)?)-extension:\/\//i

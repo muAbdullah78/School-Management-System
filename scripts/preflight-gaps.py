@@ -52,6 +52,10 @@ PRE = (ROOT / 'scripts/preflight.sh').read_text(encoding='utf-8')
 OTHER_WORKFLOWS = {
     'desktop.yml': 'builds and signs the Windows installer on a Windows runner, '
                    'which cannot be reproduced here at all',
+    'android.yml': 'builds the APK and the signed bundle with the Android SDK, '
+                   'Gradle and the upload key, none of which is here; its one '
+                   'check that needs none of them, mobile/check-versions.mjs, '
+                   'runs in preflight.sh',
 }
 
 # Steps preflight performs by a DIFFERENT route than the command in ci.yml, so a

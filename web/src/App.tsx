@@ -1,10 +1,10 @@
+import { Suspense } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClient } from '@/lib/queryClient'
 import { AuthProvider } from '@/auth/AuthProvider'
 import { OfflineProvider } from '@/offline/OfflineProvider'
 import { ServerCompatProvider } from '@/components/ServerCompat'
-import { OfflineWorkPage } from '@/pages/OfflineWorkPage'
 import { AppShell } from '@/components/AppShell'
 import { ProtectedRoute } from '@/components/ProtectedRoute'
 import { RedirectIfSignedIn } from '@/components/RedirectIfSignedIn'
@@ -12,36 +12,23 @@ import { LicenceGate } from '@/components/LicenceGate'
 import { SetupGate } from '@/components/SetupGate'
 import { Login } from '@/pages/Login'
 import { OPERATOR_DOOR, PARENT_DOOR } from '@/auth/doors'
-import { Signup } from '@/pages/Signup'
 import { ForgotPassword } from '@/pages/ForgotPassword'
 import { ResetPassword } from '@/pages/ResetPassword'
-import { Account } from '@/pages/Account'
-import { FeedbackPage } from '@/pages/FeedbackPage'
-import { PlatformPage } from '@/pages/platform/PlatformPage'
 import { PortalLicenceGate } from '@/components/PortalLicenceGate'
-import { CheckIn } from '@/pages/CheckIn'
-import { ChoosePlan } from '@/pages/ChoosePlan'
 import { isNativeApp } from '@/native/native'
-import { InAppSubscription } from '@/native/InAppSubscription'
 import { NotInTheApp } from '@/native/NotInTheApp'
-import { Dashboard } from '@/pages/Dashboard'
-import { FeesPage } from '@/pages/fees/FeesPage'
-import { AttendancePage } from '@/pages/attendance/AttendancePage'
-import { AdmissionsPage } from '@/pages/admissions/AdmissionsPage'
-import { StudentsPage } from '@/pages/students/StudentsPage'
-import { ExamsPage } from '@/pages/exams/ExamsPage'
-import { TestsPage } from '@/pages/assessments/TestsPage'
-import { StaffPage } from '@/pages/staff/StaffPage'
-import { BirthdaysPage } from '@/pages/people/BirthdaysPage'
-import { EnquiriesPage } from '@/pages/admissions/EnquiriesPage'
-import { CertificatesPage } from '@/pages/certificates/CertificatesPage'
-import { ReportsPage } from '@/pages/reports/ReportsPage'
-import { SettingsPage } from '@/pages/SettingsPage'
-import { AccountsPage } from '@/pages/accounts/AccountsPage'
 import { ModulePlaceholder } from '@/pages/ModulePlaceholder'
 import { NotConfigured } from '@/pages/NotConfigured'
-import { PortalPage } from '@/pages/portal/PortalPage'
 import { PortalRoute } from '@/components/PortalRoute'
+// Each screen is its own file, fetched when first opened and in the
+// background once the app is idle (screens.ts says why and how). The sign-in
+// pages above stay in the first file: they are what a visitor sees first.
+import {
+  Account, AccountsPage, AdmissionsPage, AttendancePage, BirthdaysPage, CertificatesPage, CheckIn,
+  ChoosePlan, Dashboard, EnquiriesPage, ExamsPage, FeedbackPage, FeesPage, InAppSubscription,
+  OfflineWorkPage, PlatformPage, PortalPage, ReportsPage, SettingsPage, Signup, StaffPage,
+  StudentsPage, TestsPage,
+} from '@/screens'
 import { NAV } from '@/navigation'
 import { ErrorBoundary, RouteBoundary } from '@/components/ErrorBoundary'
 import { isConfigured } from '@/lib/config'
@@ -83,6 +70,10 @@ export default function App() {
               outside the router, so a sync keeps running across screens. */}
           <OfflineProvider>
           <BrowserRouter>
+            {/* While a screen's file arrives, the first time it is opened. A
+                screen inside the shell has its own, nearer one (RouteBoundary),
+                so the sidebar stays; this one is for the pages outside it. */}
+            <Suspense fallback={<div className="p-8 text-slate-500">Loading…</div>}>
             <Routes>
             {/* Wrapped so a signed-in user is never shown a sign-in form. See
                 RedirectIfSignedIn for why /reset is deliberately not wrapped. */}
@@ -130,7 +121,7 @@ export default function App() {
                 // signs up on the website, where the prices are.
                 isNativeApp() ? <Navigate to="/login" replace /> : (
                   <RedirectIfSignedIn>
-                    <Signup />
+                    <RouteBoundary outsideShell><Signup /></RouteBoundary>
                   </RedirectIfSignedIn>
                 )
               }
@@ -150,7 +141,7 @@ export default function App() {
               }
             />
             <Route path="/reset" element={<ResetPassword />} />
-            <Route path="/checkin" element={<CheckIn />} />
+            <Route path="/checkin" element={<RouteBoundary outsideShell><CheckIn /></RouteBoundary>} />
             {/* Signed in, but outside both the staff shell and the portal: every
                 role reaches this page, and a parent has no shell to render. It
                 also stays reachable when the licence has lapsed: locking a
@@ -159,7 +150,7 @@ export default function App() {
               path="/password"
               element={
                 <ProtectedRoute>
-                  <Account />
+                  <RouteBoundary outsideShell><Account /></RouteBoundary>
                 </ProtectedRoute>
               }
             />
@@ -184,7 +175,9 @@ export default function App() {
                 <ProtectedRoute>
                   {/* No plans or prices inside the Android app (Google Play's
                       payment rules): where the school stands, and no more. */}
-                  {isNativeApp() ? <InAppSubscription page /> : <ChoosePlan />}
+                  <RouteBoundary outsideShell>
+                    {isNativeApp() ? <InAppSubscription page /> : <ChoosePlan />}
+                  </RouteBoundary>
                 </ProtectedRoute>
               }
             />
@@ -196,7 +189,7 @@ export default function App() {
               element={
                 isNativeApp() ? <NotInTheApp what="The operator console" /> : (
                   <ProtectedRoute>
-                    <PlatformPage />
+                    <RouteBoundary outsideShell><PlatformPage /></RouteBoundary>
                   </ProtectedRoute>
                 )
               }
@@ -250,13 +243,14 @@ export default function App() {
               element={
                 <ProtectedRoute>
                   <PortalLicenceGate>
-                    <PortalPage />
+                    <RouteBoundary outsideShell><PortalPage /></RouteBoundary>
                   </PortalLicenceGate>
                 </ProtectedRoute>
               }
             />
             <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
+            </Suspense>
           </BrowserRouter>
           </OfflineProvider>
         </AuthProvider>

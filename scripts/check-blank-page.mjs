@@ -80,6 +80,9 @@ function serve(dir) {
 const work = mkdtempSync(join(tmpdir(), 'blankpage-'))
 const site = join(work, 'site')
 cpSync(DIST, site, { recursive: true })
+// The worker as the build wrote it, with the list of the build's files in it
+// (web/scripts/worker-assets.mjs): web/public/sw.js is not what deploys.
+const builtWorker = readFileSync(join(site, 'sw.js'))
 
 // The state a stuck school is in: the shell they are holding names a build
 // that is no longer deployed.
@@ -153,7 +156,7 @@ writeFileSync(join(site, 'index.html'), shell)
     }, before[0])
 
     // The deploy lands.
-    copyFileSync(join(ROOT, 'web', 'public', 'sw.js'), join(site, 'sw.js'))
+    writeFileSync(join(site, 'sw.js'), builtWorker)
     const wanted = /const CACHE = '([^']+)'/.exec(
       readFileSync(join(ROOT, 'web', 'public', 'sw.js'), 'utf8'))?.[1]
     ok(!!wanted && wanted !== before[0],

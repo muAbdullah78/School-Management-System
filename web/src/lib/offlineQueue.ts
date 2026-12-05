@@ -10,6 +10,7 @@
  *  localStorage and a tiny subscribe() so the UI can reflect the queue. */
 
 import { markAttendance, mySchoolId, type AttendanceStatus } from './db'
+import { keepWorkOnDevice } from '@/offline/keepOnDevice'
 
 export interface PendingMark { enrollment_id: string; status: AttendanceStatus }
 export interface PendingAttendance {
@@ -86,7 +87,11 @@ function write(list: PendingAttendance[]): void {
 }
 
 export function getQueue(): PendingAttendance[] { return read() }
-export function enqueueAttendance(entry: PendingAttendance): void { write(upsertPending(read(), entry)) }
+export function enqueueAttendance(entry: PendingAttendance): void {
+  write(upsertPending(read(), entry))
+  // On this device and nowhere else until it is sent (offline/keepOnDevice.ts).
+  keepWorkOnDevice()
+}
 export function dequeueAttendance(key: string): void { write(removePending(read(), key)) }
 export function subscribe(l: Listener): () => void { listeners.add(l); return () => { listeners.delete(l) } }
 

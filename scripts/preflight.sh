@@ -152,6 +152,8 @@ echo "== the app =="
 step "typecheck" bash -c 'cd web && npx tsc --noEmit'
 step "unit and page tests" bash -c 'cd web && npm test --silent'
 step "production build" bash -c 'cd web && npm run build'
+step "the first load stays small, and the offline copy is the whole app" bash -c 'cd web && node scripts/check-first-load.mjs && node scripts/check-offline-files.mjs'
+step "Android: Capacitor pins, package name and version agree" bash -c 'cd mobile && node check-versions.mjs'
 # THE RENDERING HARNESSES. This step was missing, and it is the second time this
 # script has printed PREFLIGHT CLEAN on a commit CI then failed.
 #

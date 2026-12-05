@@ -22,6 +22,13 @@ jobs:
       - run: npm ci
       - name: Typecheck & build
         run: npm run build
+      - name: The first load stays small, and the offline copy is the whole app
+        # The app is a file per screen (src/screens.ts). One ordinary import in
+        # the shell pulls a screen back into the first load, and a worker
+        # without the build's file list keeps only the screens somebody has
+        # opened; the build and the tests pass either way. The browser side is
+        # scripts/check-offline-screens.mjs, run by hand.
+        run: node scripts/check-first-load.mjs && node scripts/check-offline-files.mjs
       - name: Unit tests
         run: npm test
       - name: Rendering harnesses still render

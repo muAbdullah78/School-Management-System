@@ -1,6 +1,7 @@
-import { Component, type ErrorInfo, type ReactNode } from 'react'
+import { Component, Suspense, type ErrorInfo, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
 import { reportError } from '@/lib/errorReport'
+import { isChunkLoadError } from '@/lib/chunks'
 
 /**
  * The thing that turns "the app is dead" into "this screen broke, here is why".
@@ -39,6 +40,9 @@ interface Props {
   /** Changing this resets the boundary. Route path, so navigating away from a
    *  broken screen and back gives it a fresh attempt rather than staying dead. */
   resetKey?: string
+  /** A page with no staff menu beside it (the portal, the operator console,
+   *  sign-up), so the message does not point at a menu that is not there. */
+  outsideShell?: boolean
 }
 
 interface State { error: Error | null }
@@ -71,6 +75,7 @@ export class ErrorBoundary extends Component<Props, State> {
   render() {
     const { error } = this.state
     if (!error) return this.props.children
+    if (isChunkLoadError(error)) return <NotDownloaded />
 
     return (
       <div className="mx-auto max-w-xl px-4 py-10">
@@ -79,8 +84,10 @@ export class ErrorBoundary extends Component<Props, State> {
             This screen could not open
           </h2>
           <p className="mt-2 text-sm text-danger-800">
-            Nothing has been lost and nothing has been changed. The rest of the
-            app still works: use the menu on the left to carry on.
+            Nothing has been lost and nothing has been changed.
+            {this.props.outsideShell
+              ? null
+              : ' The rest of the app still works: use the menu on the left to carry on.'}
           </p>
 
           <div className="mt-4 rounded-lg border border-danger-200 bg-white p-3">
@@ -118,6 +125,39 @@ export class ErrorBoundary extends Component<Props, State> {
 }
 
 /**
+ * A screen whose file could not be fetched (lib/chunks.ts). Not a fault in the
+ * screen, so not "this screen could not open" with an error to send us: either
+ * there is no connection and the app's first visit with one did not finish
+ * saving every screen on this device (public/sw.js), or a new version came out
+ * and the automatic reload has already been tried. A reload is the only thing that can fetch the file again (a browser
+ * remembers a failed import for the life of the page), so that is the button.
+ */
+function NotDownloaded() {
+  const offline = typeof navigator !== 'undefined' && navigator.onLine === false
+  return (
+    <div className="mx-auto max-w-xl px-4 py-10">
+      <div className="rounded-xl border border-due-200 bg-due-50 p-5">
+        <h2 className="text-base font-semibold text-due-900">
+          {offline ? 'This screen is not on this device yet' : 'This screen did not finish downloading'}
+        </h2>
+        <p className="mt-2 text-sm text-due-800">
+          {offline
+            ? 'The app saves all of its screens on this device the first time it is opened with the internet on, and that had not finished here. Connect to the internet, then press Reload.'
+            : 'A newer version of the app may have just come out. Press Reload to get it.'}
+          {' '}Nothing has been lost, and work saved on this device is still waiting to be sent.
+        </p>
+        <button
+          onClick={() => window.location.reload()}
+          className="mt-4 rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700"
+        >
+          Reload
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/**
  * A boundary around one routed screen, keyed on the route.
  *
  * Per screen rather than one around the whole app, deliberately. A single
@@ -125,12 +165,23 @@ export class ErrorBoundary extends Component<Props, State> {
  * so a broken Accounts page would still look like a broken application. Wrapped
  * here, the shell survives, every other module still opens, and the failure is
  * scoped to the one screen that actually failed.
+ *
+ * The pages outside the shell (sign-up, check-in, the portal, the operator
+ * console, your account and your plan) have one too, marked outsideShell.
+ * Since each is a file of its own (screens.ts), the one it would otherwise
+ * fall to is the outer boundary around the whole app, which never resets: a
+ * file that could not be fetched there held the app on one message until a
+ * reload, back button or not.
  */
-export function RouteBoundary({ children }: { children: ReactNode }) {
+export function RouteBoundary({ children, outsideShell }: { children: ReactNode; outsideShell?: boolean }) {
   const { pathname } = useLocation()
   return (
-    <ErrorBoundary where={pathname} resetKey={pathname}>
-      {children}
+    <ErrorBoundary where={pathname} resetKey={pathname} outsideShell={outsideShell}>
+      {/* Inside the boundary and the shell, so the sidebar stays while a
+          screen's file arrives for the first time (screens.ts). */}
+      <Suspense fallback={<div className="p-8 text-slate-500">Loading…</div>}>
+        {children}
+      </Suspense>
     </ErrorBoundary>
   )
 }

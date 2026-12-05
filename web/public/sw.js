@@ -3,8 +3,11 @@
  * Strategy:
  *  - Navigations (SPA routes) → network-first, fall back to the cached app
  *    shell, so the app opens offline and the client-side router takes over.
- *  - Same-origin static assets (Vite's hashed JS/CSS/images) → cache-first with
- *    a background refresh, so they load instantly.
+ *  - The build's files under /assets/ (Vite's fingerprinted JS/CSS) →
+ *    cache-first and nothing more: a fingerprinted name never changes its
+ *    content (see v3, 5).
+ *  - Other same-origin static files (icons, the manifest) → cache-first with
+ *    a background refresh, so they load instantly and still pick up a change.
  *  - Cross-origin requests (the school's Supabase API) are never touched, so
  *    auth and Row Level Security are unaffected and no user data is ever
  *    cached on the device.
@@ -39,9 +42,41 @@
  * runs, `activate` deletes every cache that is not the current one, and the
  * next navigation is clean. RAISE IT whenever this file's caching behaviour
  * changes.
+ *
+ * v3: THE APP IS NOW A FILE PER SCREEN (web/src/screens.ts), and a worker
+ * that kept only what passed through it would keep only the screens somebody
+ * had opened. Offline, every other screen would fail, and the Windows program,
+ * which opens the app offline from this copy, would fail the same way.
+ *
+ *   1. THE BUILD WRITES EVERY FILE OF THE APP INTO ASSETS BELOW
+ *      (web/scripts/worker-assets.mjs). Install fetches all of them, skipping
+ *      any already kept, so after one visit with a connection the whole app
+ *      is on the device. A file that fails to arrive is fetched again when
+ *      the app asks for it.
+ *   2. ACTIVATE DELETES THE FILES OF EARLIER BUILDS: anything under /assets/
+ *      that the list does not name. Without this every deploy's files stayed
+ *      on every device for good. A list that is empty (this file as it sits
+ *      in public/, before a build) deletes nothing.
+ *   3. EVERY DEPLOY NOW DELIVERS A NEW WORKER, because the list is part of
+ *      this file and the browser compares it byte for byte on each visit.
+ *   4. THE SHELL IS FETCHED FROM "/" and never kept as a redirect. A host may
+ *      answer /index.html with a redirect to /, and Chrome refuses a
+ *      redirected response as the answer to a navigation, which would have
+ *      made every offline start fail.
+ *   5. A FILE UNDER /assets/ IS NEVER FETCHED AGAIN once kept. Its name is a
+ *      fingerprint of its content, so a new version is a new name. Every file
+ *      served from the cache used to be fetched and stored again behind the
+ *      answer: the whole app, rewritten on the device on every page load.
+ *
+ * Raised from v2 for this, which also clears the single 2.2 MB file of every
+ * earlier build out of every device.
  */
-const CACHE = 'sm-shell-v2'
+const CACHE = 'sm-shell-v3'
 const SHELL = '/index.html'
+
+/* Every file of this build, written here by the build. Do not edit the line
+ * below by hand: the build refuses a sw.js without it, exactly as written. */
+const ASSETS = []
 
 /* A response that is HTML when HTML was not asked for is the SPA fallback
  * standing in for a file that is not there. Believing it is what poisoned the
@@ -61,10 +96,75 @@ function offline() {
   })
 }
 
+/* A response as it will be kept for the shell: never one that was redirected
+ * (see v3 above). The body is read into a new Response, which has no redirect
+ * in its history. */
+function asShell(res) {
+  if (!res.redirected) return Promise.resolve(res)
+  return res.blob().then((body) => new Response(body, {
+    status: res.status, statusText: res.statusText, headers: res.headers,
+  }))
+}
+
+/* The fingerprinted files a page names: its script, the scripts it preloads,
+ * its stylesheet. Kept as well as ASSETS, so a worker whose list is empty
+ * still keeps what the shell needs to start. */
+function assetsNamedIn(html) {
+  const out = []
+  const re = /(?:src|href)="(\/assets\/[^"?#]+)"/g
+  let m
+  while ((m = re.exec(html))) if (out.indexOf(m[1]) === -1) out.push(m[1])
+  return out
+}
+
+/* The shell, from "/" (see v3, 4), and the files it names. */
+function keepShell(c) {
+  return fetch('/', { cache: 'no-cache' }).then((res) => {
+    // Only a real page is worth keeping as the shell: the same rule as a
+    // navigation below.
+    if (!res || res.status !== 200 || !isHtml(res)) return []
+    return res.clone().text().then((html) => asShell(res)
+      .then((shell) => c.put(SHELL, shell))
+      .then(() => assetsNamedIn(html)))
+  }).catch(() => [])
+}
+
+/* Fetch and keep every file not already kept, four at a time so the page in
+ * front of the person keeps most of the connection. A file is kept only if it
+ * really is one: a page answered for a script's name is never kept. A file
+ * that fails is left for the app to fetch when it needs it. */
+function keepFiles(c, urls) {
+  const queue = urls.slice()
+  function next() {
+    const url = queue.shift()
+    if (!url) return Promise.resolve()
+    return c.match(url)
+      .then((hit) => {
+        if (hit && !isHtml(hit)) return
+        return fetch(url).then((res) => {
+          if (res && res.status === 200 && !isHtml(res)) return c.put(url, res)
+        })
+      })
+      .catch(() => {})
+      .then(next)
+  }
+  return Promise.all([next(), next(), next(), next()])
+}
+
+/* Delete the files of earlier builds (see v3, 2). */
+function dropOldFiles(c) {
+  if (ASSETS.length === 0) return Promise.resolve()
+  return c.keys().then((reqs) => Promise.all(reqs.map((req) => {
+    const path = new URL(req.url).pathname
+    if (path.indexOf('/assets/') === 0 && ASSETS.indexOf(path) === -1) return c.delete(req)
+  })))
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE)
-      .then((c) => c.add(SHELL))
+      .then((c) => keepShell(c).then((named) =>
+        keepFiles(c, ASSETS.concat(named.filter((u) => ASSETS.indexOf(u) === -1)))))
       .catch(() => {})
       .then(() => self.skipWaiting()),
   )
@@ -76,17 +176,30 @@ self.addEventListener('activate', (event) => {
       .then((keys) => Promise.all(
         keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)),
       ))
+      .then(() => caches.open(CACHE).then(dropOldFiles))
+      // Whatever went wrong above, this worker still takes over: a stale file
+      // left behind costs some space, a worker that never takes over costs
+      // every fix that comes after it.
+      .catch(() => {})
       .then(() => self.clients.claim()),
   )
 })
 
 /* The page can ask to be let out. index.html's rescue path clears the caches
- * and unregisters directly; this is the gentler route for the app itself. */
+ * and unregisters directly; this is the gentler route for the app itself.
+ *
+ * And the page asks a worker that has installed to take over
+ * (src/lib/serviceWorker.ts). The skipWaiting at the end of install is the
+ * real request: Chrome grants it once the worker being replaced has nothing in
+ * hand. Asking again once installed costs nothing. What the page must not do
+ * meanwhile, and why, is in that file. */
 self.addEventListener('message', (event) => {
   if (event.data === 'sm-drop-caches') {
     caches.keys()
       .then((keys) => Promise.all(keys.map((k) => caches.delete(k))))
       .catch(() => {})
+  } else if (event.data === 'sm-take-over') {
+    event.waitUntil(self.skipWaiting())
   }
 })
 
@@ -101,10 +214,12 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          // Only a real page is worth keeping as the shell.
+          // Only a real page is worth keeping as the shell, and never as a
+          // redirect (see v3 at the top).
           if (res && res.status === 200 && isHtml(res)) {
             const copy = res.clone()
-            caches.open(CACHE).then((c) => c.put(SHELL, copy)).catch(() => {})
+            asShell(copy).then((shell) => caches.open(CACHE).then((c) => c.put(SHELL, shell)))
+              .catch(() => {})
           }
           return res
         })
@@ -123,6 +238,8 @@ self.addEventListener('fetch', (event) => {
           caches.open(CACHE).then((c) => c.delete(req)).catch(() => {})
           cached = undefined
         }
+        // A fingerprinted file is exactly what was kept (see v3, 5).
+        if (cached && url.pathname.indexOf('/assets/') === 0) return cached
         if (cached) {
           // Refresh in the background. Failures are ignored: the caller
           // already has a good answer.

@@ -23,6 +23,7 @@ import { onServedFromCopy } from './readCache'
 import { warmPacks } from './packs'
 import { readStore } from '@/lib/supabase'
 import { reportError } from '@/lib/errorReport'
+import { keepWorkOnDevice } from './keepOnDevice'
 
 const WRITERS = new Set(['owner', 'principal', 'class_teacher', 'subject_teacher'])
 const READERS = new Set(['parent', 'readonly'])
@@ -234,6 +235,8 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
     const u = userRef.current
     if (!eng || !u) throw new Error('Offline work is not available for this login.')
     const item = await eng.enqueue(u, work)
+    // It is on this device and nowhere else until it is sent (keepOnDevice.ts).
+    keepWorkOnDevice()
     if (isOnline()) void syncNow()
     return item
   }, [eng, syncNow])
