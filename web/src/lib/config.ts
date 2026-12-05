@@ -21,7 +21,48 @@ export const config = {
    * which is also what the site's canonical tag, robots.txt and sitemap now
    * name. Override it with VITE_SITE_URL if the site ever moves.
    */
-  siteUrl: (import.meta.env.VITE_SITE_URL as string | undefined) ?? 'https://theschoolmanager.site',
+  // `||`, not `??`: web/.env.example ships `VITE_SITE_URL=` blank and says blank
+  // means the live domain, and Vite reads a blank line as '' rather than as
+  // missing. With `??` a build from that file linked to '' instead.
+  siteUrl: (import.meta.env.VITE_SITE_URL as string | undefined) || 'https://theschoolmanager.site',
+}
+
+const siteBase = config.siteUrl.replace(/\/+$/, '')
+
+/**
+ * THE PRIVACY POLICY AND THE ACCOUNT DELETION PAGE, both on the website.
+ *
+ * Google Play requires the privacy policy to be reachable from inside the app as
+ * well as from the store listing, and an app with logins to offer a way to ask
+ * for an account to be deleted, both in the app and on a public web page. The
+ * sign-in screens link the policy; the Account page links both.
+ */
+export const privacyUrl = `${siteBase}/privacy`
+export const deleteAccountUrl = `${siteBase}/delete-account`
+
+/**
+ * Where a request to delete an account goes. The same address as the website's
+ * contact page and the store listing. Override with VITE_SUPPORT_EMAIL.
+ */
+export const supportEmail =
+  (import.meta.env.VITE_SUPPORT_EMAIL as string | undefined) || 'muabdullah9987@gmail.com'
+
+/**
+ * A mailto: link that opens the person's email app with the request written
+ * out: the login it is for and the school, so the request can be checked with
+ * the school before anything is removed. Inside the Android app the WebView
+ * hands mailto: to Android, which opens Gmail or whichever email app is set.
+ */
+export function deletionRequestHref(login: string, school: string | null | undefined): string {
+  const body = [
+    'Please delete my account in The School Manager.',
+    '',
+    `The email I sign in with: ${login || '(please fill in)'}`,
+    `My school: ${(school && school.trim()) || '(please fill in)'}`,
+    '',
+    'I understand that the school keeps its own records of fees, attendance and marks.',
+  ].join('\n')
+  return `mailto:${supportEmail}?subject=${encodeURIComponent('Delete my account')}&body=${encodeURIComponent(body)}`
 }
 
 /**
@@ -48,7 +89,10 @@ export const isConfigured = Boolean(config.supabaseUrl && config.supabaseAnonKey
  * with VITE_APP_URL if the app ever moves.
  */
 export const publicAppUrl =
-  (import.meta.env.VITE_APP_URL as string | undefined) ?? 'https://app.theschoolmanager.site'
+  // `||` for the same reason as siteUrl: blank in web/.env.example means the
+  // default. With `??` an app built from that file printed '/parents' as the
+  // parents' link and sent password reset emails to a link that went nowhere.
+  (import.meta.env.VITE_APP_URL as string | undefined) || 'https://app.theschoolmanager.site'
 
 export function appOrigin(): string {
   if (typeof window === 'undefined') return ''

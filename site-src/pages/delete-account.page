@@ -1,0 +1,121 @@
+path: /delete-account
+title: Delete your account: The School Manager
+description: How to have your login to The School Manager deleted, from the Android app or by email, what is deleted, what your school keeps, and how long it takes.
+breadcrumb: Delete your account
+schema: org
+priority: 0.3
+---
+
+<section class="section">
+  <div class="wrap prose">
+    <span class="eyebrow">Your account</span>
+    <h1>Delete your account</h1>
+    <div class="meta">
+      <span>For The School Manager: the Android app, the Windows program and the website</span>
+      <span>Last updated 5 December 2026</span>
+    </div>
+
+    <p>
+      The School Manager is school management software made for Pakistani schools.
+      Logins are made by a school, for its owner, principal, office staff,
+      teachers and parents. This page says how to have your login deleted, and
+      what happens to your information when it is.
+    </p>
+
+    <h2>How to ask</h2>
+    <p>Any one of these works. You do not need to do more than one.</p>
+    <ol>
+      <li>
+        <b>In the Android app:</b> sign in, open <b>Account</b> (at the bottom of
+        the menu; parents find <b>Your account and password</b> at the bottom of
+        the portal), and press <b>Ask for my account to be deleted</b>. It opens an
+        email to us with your login already written in. Send it.
+      </li>
+      <li>
+        <b>By email, from anywhere:</b> write to
+        <a href="mailto:{{CONTACT_EMAIL}}?subject=Delete%20my%20account">{{CONTACT_EMAIL}}</a>
+        with the subject "Delete my account", the email address you sign in with,
+        and the name of your school.
+      </li>
+      <li>
+        <b>Through your school:</b> ask your school office. The owner or principal
+        can remove a login straight away, and every school can see who has a login.
+      </li>
+    </ol>
+
+    <h2>What happens next</h2>
+    <ul>
+      <li>We reply to say we have your request.</li>
+      <li>
+        We check with your school that the login is yours, because the login
+        belongs to the school's account, and so that nobody can have somebody
+        else's login removed.
+      </li>
+      <li>
+        We delete it, or switch it off as explained below, within 30 days of your
+        request, and tell you when it is done.
+      </li>
+    </ul>
+
+    <h2>What is deleted</h2>
+    <ul>
+      <li>
+        <b>A login that has never recorded anything</b> is deleted completely: the
+        email address you sign in with, your password, your name on the login,
+        and its role.
+      </li>
+      <li>
+        <b>What the app kept on your phone.</b> Signing out removes the copies the
+        app kept for working offline. Uninstalling the app removes everything it
+        stored.
+      </li>
+    </ul>
+
+    <h2>What is kept, and why</h2>
+    <ul>
+      <li>
+        <b>A login that has recorded something</b>, such as a fee taken, a register
+        marked or marks entered, is switched off for good instead of deleted. It
+        can never sign in again, and its name stays on the entries it made. A
+        school's fee book and registers must stay whole, and every receipt and
+        correction keeps the name of whoever made it, so that money cannot be
+        taken or changed unseen.
+      </li>
+      <li>
+        <b>The school's logs</b>: who changed what and when, and which phone or
+        computer worked offline (an id the app made for itself, the kind of device
+        and the app's version). They are part of the same safeguard, and are kept
+        with the school's records.
+      </li>
+      <li>
+        <b>The school's own records</b> about pupils, families and staff, such as
+        admissions, fees billed and paid, receipts, attendance and results, belong
+        to the school and are kept by it for as long as it uses the software.
+        Deleting a parent's login does not delete their children's school
+        records. To have those corrected or removed, ask the school, which decides
+        what it must keep; we will help it.
+      </li>
+      <li>
+        <b>Copies in backups.</b> Our database host keeps automatic backups for a
+        short time. A deleted login is gone from them once they expire, within 30
+        days.
+      </li>
+    </ul>
+
+    <h2>A whole school</h2>
+    <p>
+      A school's owner can ask us to delete the school's records entirely, by
+      writing to
+      <a href="mailto:{{CONTACT_EMAIL}}?subject=Delete%20our%20school">{{CONTACT_EMAIL}}</a>
+      from the owner's email. We first give the school the chance to download a
+      complete copy (Settings, Backup), then delete its records and every login
+      it made within 30 days.
+    </p>
+
+    <h2>More about your information</h2>
+    <p>
+      What is kept, who can see it and where it is stored are in the
+      <a href="/privacy">privacy policy</a>.
+    </p>
+  </div>
+</section>

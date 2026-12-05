@@ -17,6 +17,9 @@ import { AdmissionsPage } from '@/pages/admissions/AdmissionsPage'
 import { StudentsPage } from '@/pages/students/StudentsPage'
 import { StudentProfile } from '@/pages/students/StudentProfile'
 import { SettingsPage } from '@/pages/SettingsPage'
+import { Account } from '@/pages/Account'
+import { Login } from '@/pages/Login'
+import { OFFICE_DOOR } from '@/auth/doors'
 import {
   DEMO_DASHBOARD_SUMMARY, DEMO_DASHBOARD_TRENDS, DEMO_PROFILE, DEMO_SCHOOL,
 } from '../demo-data'
@@ -407,4 +410,15 @@ SCENES['dues-profile'] = {
       ],
     },
   },
+}
+
+/* The two screens Google Play's reviewer is sent to: the office door they sign
+   in through, and the Account page that holds the privacy policy and the way to
+   ask for the login to be deleted. Open them with the app stubbed in
+   (window.Capacitor) to see what the Android app shows. */
+SCENES['signin-office'] = {
+  title: 'Sign in, the office door', node: <Login door={OFFICE_DOOR} />, profile: null, route: '/login', seeds: [],
+}
+SCENES['account'] = {
+  title: 'Account: password, privacy, deleting it', node: <Account />, profile: OWNER, route: '/password', seeds: [],
 }

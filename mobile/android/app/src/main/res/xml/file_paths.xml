@@ -1,5 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  The folders the app may hand to another app (the share sheet, the camera).
+  Only the app's own: a CSV or backup is written to the cache and shared from
+  there (web/src/native/native.ts), and a photo taken from a file picker is
+  written by Capacitor to the app's own pictures folder. Capacitor's template
+  offered the phone's whole shared storage here (external-path "."), which
+  nothing in this app needs.
+-->
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
-    <external-path name="my_images" path="." />
+    <external-files-path name="my_images" path="." />
     <cache-path name="my_cache_images" path="." />
 </paths>

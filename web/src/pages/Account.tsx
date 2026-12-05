@@ -2,6 +2,8 @@ import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthProvider'
 import { supabase } from '@/lib/supabase'
+import { config, deleteAccountUrl, deletionRequestHref, privacyUrl, supportEmail } from '@/lib/config'
+import { useSchoolName } from '@/hooks/useSchoolName'
 
 /**
  * Change my own password.
@@ -21,6 +23,13 @@ import { supabase } from '@/lib/supabase'
  * On success it signs out. The new password is not proven until it has been used
  * once, and a session left open on the old credential is a session the user
  * believes is protected by the new one.
+ *
+ * YOUR ACCOUNT, the second card: the privacy policy, and how to have this login
+ * deleted. Google Play requires both inside the app (the policy, and a way to
+ * ask for an account to be deleted that is easy to find), and this is the one
+ * page every role reaches. The request is an email, written out for them,
+ * because a login belongs to a school: the school is asked before anything is
+ * removed, and a login with history is switched off rather than deleted (0094).
  */
 export function Account() {
   const { session, profile, setPassword, signOut } = useAuth()
@@ -33,6 +42,9 @@ export function Account() {
   const [done, setDone] = useState(false)
 
   const email = session?.user?.email ?? ''
+  const schoolName = useSchoolName()
+  // The build-time placeholder is not the school's name; the email asks for it instead.
+  const knownSchool = schoolName === config.schoolNameFallback ? null : schoolName
   // A parent has no profile row (they are not staff), so this is how the Back
   // button knows where "back" is. Getting it wrong would send a parent to a
   // dashboard they are not allowed to see and bounce them to the portal anyway.
@@ -80,80 +92,121 @@ export function Account() {
 
   return (
     <div className="flex min-h-full items-start justify-center bg-slate-100 p-4 sm:items-center">
-      <div className="w-full max-w-sm rounded-lg bg-white p-6 shadow">
-        <h1 className="text-lg font-semibold text-slate-800">Change your password</h1>
+      <div className="w-full max-w-sm space-y-4">
+        <div className="rounded-lg bg-white p-6 shadow">
+          <h1 className="text-lg font-semibold text-slate-800">Change your password</h1>
 
-        {done ? (
-          <>
-            <p className="mt-3 rounded bg-money-50 px-3 py-2 text-sm text-money-800 ring-1 ring-money-100">
-              Done. Sign in again with the new password.
-            </p>
-            <button
-              onClick={() => navigate('/login', { replace: true })}
-              className="mt-5 w-full rounded bg-brand-600 px-3 py-2 text-sm font-medium text-white hover:bg-brand-700"
-            >
-              Sign in
-            </button>
-          </>
-        ) : (
-          <>
-            <p className="mt-1 truncate text-sm text-slate-500">{email || 'Signed in'}</p>
-            <form onSubmit={onSubmit} className="mt-5 space-y-3">
-              <label className="block">
-                <span className="text-sm text-slate-600">Current password</span>
-                <input
-                  type="password"
-                  autoComplete="current-password"
-                  autoFocus
-                  required
-                  value={current}
-                  onChange={(e) => setCurrent(e.target.value)}
-                  className="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
-                />
-              </label>
-              <label className="block">
-                <span className="text-sm text-slate-600">New password</span>
-                <input
-                  type="password"
-                  autoComplete="new-password"
-                  required
-                  value={pw}
-                  onChange={(e) => setPw(e.target.value)}
-                  className="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
-                />
-              </label>
-              <label className="block">
-                <span className="text-sm text-slate-600">Type it again</span>
-                <input
-                  type="password"
-                  autoComplete="new-password"
-                  required
-                  value={pw2}
-                  onChange={(e) => setPw2(e.target.value)}
-                  className="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
-                />
-              </label>
-              <p className="text-xs text-slate-500">
-                At least 8 characters. You will be signed out and asked to sign in with the
-                new one.
+          {done ? (
+            <>
+              <p className="mt-3 rounded bg-money-50 px-3 py-2 text-sm text-money-800 ring-1 ring-money-100">
+                Done. Sign in again with the new password.
               </p>
-              {error && <p className="text-sm text-red-600">{error}</p>}
               <button
-                type="submit"
-                disabled={busy}
-                className="w-full rounded bg-brand-600 px-3 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-60"
+                onClick={() => navigate('/login', { replace: true })}
+                className="mt-5 w-full rounded bg-brand-600 px-3 py-2 text-sm font-medium text-white hover:bg-brand-700"
               >
-                {busy ? 'Saving…' : 'Change password'}
+                Sign in
               </button>
-              <button
-                type="button"
-                onClick={() => navigate(home)}
-                className="w-full rounded border border-slate-300 px-3 py-2 text-sm hover:bg-slate-50"
-              >
-                Cancel
-              </button>
-            </form>
-          </>
+            </>
+          ) : (
+            <>
+              <p className="mt-1 truncate text-sm text-slate-500">{email || 'Signed in'}</p>
+              <form onSubmit={onSubmit} className="mt-5 space-y-3">
+                <label className="block">
+                  <span className="text-sm text-slate-600">Current password</span>
+                  <input
+                    type="password"
+                    autoComplete="current-password"
+                    autoFocus
+                    required
+                    value={current}
+                    onChange={(e) => setCurrent(e.target.value)}
+                    className="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-sm text-slate-600">New password</span>
+                  <input
+                    type="password"
+                    autoComplete="new-password"
+                    required
+                    value={pw}
+                    onChange={(e) => setPw(e.target.value)}
+                    className="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-sm text-slate-600">Type it again</span>
+                  <input
+                    type="password"
+                    autoComplete="new-password"
+                    required
+                    value={pw2}
+                    onChange={(e) => setPw2(e.target.value)}
+                    className="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                  />
+                </label>
+                <p className="text-xs text-slate-500">
+                  At least 8 characters. You will be signed out and asked to sign in with the
+                  new one.
+                </p>
+                {error && <p className="text-sm text-red-600">{error}</p>}
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="w-full rounded bg-brand-600 px-3 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-60"
+                >
+                  {busy ? 'Saving…' : 'Change password'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate(home)}
+                  className="w-full rounded border border-slate-300 px-3 py-2 text-sm hover:bg-slate-50"
+                >
+                  Cancel
+                </button>
+              </form>
+            </>
+          )}
+        </div>
+
+        {!done && (
+          <section aria-labelledby="account-head" className="rounded-lg bg-white p-6 shadow">
+            <h2 id="account-head" className="text-base font-semibold text-slate-800">Your account</h2>
+            <a
+              href={privacyUrl}
+              target="_blank"
+              rel="noopener"
+              className="mt-2 inline-block text-sm font-medium text-brand-700 hover:underline"
+            >
+              Privacy policy
+            </a>
+
+            <h3 className="mt-5 text-sm font-semibold text-slate-800">Delete my account</h3>
+            <p className="mt-1 text-sm text-slate-600">
+              Your school gave you this login. To have it deleted, ask your school office, or ask
+              us below. We check with your school, then delete it within 30 days and tell you.
+            </p>
+            <p className="mt-2 text-sm text-slate-600">
+              A login that has never recorded anything is deleted completely. One that has, such as
+              a fee taken or a register marked, is switched off for good instead, and its name stays
+              on those records. The school keeps its own records of pupils, fees, attendance and
+              marks.
+            </p>
+            <a
+              href={deletionRequestHref(email, knownSchool)}
+              className="mt-4 block w-full rounded border border-slate-300 px-3 py-2 text-center text-sm font-medium text-slate-800 hover:bg-slate-50"
+            >
+              Ask for my account to be deleted
+            </a>
+            <p className="mt-2 text-xs text-slate-500">
+              This opens an email to {supportEmail} with your login filled in. If no email app opens,
+              write to that address from any email.{' '}
+              <a href={deleteAccountUrl} target="_blank" rel="noopener" className="text-brand-700 hover:underline">
+                How deleting an account works
+              </a>
+            </p>
+          </section>
         )}
       </div>
     </div>

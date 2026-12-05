@@ -491,11 +491,14 @@ export function AppShell() {
               <NavLink
                 to="/password"
                 onClick={closeNav}
-                title={rail ? 'Password' : undefined}
+                title={rail ? 'Account: password, privacy, deleting it' : undefined}
                 className="flex flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 text-[11px] font-medium text-brand-100/90 transition hover:bg-white/10 hover:text-white"
               >
                 <IconLock className="h-4 w-4" />
-                <span className={rail ? 'sr-only' : ''}>Password</span>
+                {/* "Account", not "Password": the page also holds the privacy
+                    policy and how to have the login deleted, which Google Play
+                    requires to be easy to find inside the app. */}
+                <span className={rail ? 'sr-only' : ''}>Account</span>
               </NavLink>
               <button
                 type="button"

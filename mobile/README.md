@@ -35,8 +35,16 @@ the Windows program. Every fix to `web/` reaches the app at its next release.
   subscription or point anyone to pay outside Google Play. So the app shows the
   plan and its status and says it is managed by the school's owner, with no
   prices, bank details, "I have paid", discount codes, plan choices or invoices.
-  Signing up a new school and the operator console are not in the app. The
-  website and the Windows program are unchanged.
+  Signing up a new school and the operator console are not in the app, and
+  the sign-in screen leaves out the price line the website shows. The website
+  and the Windows program are unchanged.
+- **Privacy and deleting an account**, which Google requires inside the app.
+  Every sign-in screen has a "Privacy policy" link at the foot. The **Account**
+  button at the bottom of the menu (for parents, "Your account and password" at
+  the bottom of the portal) has the password, the privacy policy and "Ask for my
+  account to be deleted", which opens an email to the support address
+  (`VITE_SUPPORT_EMAIL`) with the login already written in. The website's
+  `/delete-account` page says the same for people who no longer have the app.
 - **Links that leave the phone** (the parents' link, the password reset email,
   the staff check-in poster) use `https://app.theschoolmanager.site`, set by
   `VITE_APP_URL` if it ever moves.
@@ -77,7 +85,8 @@ for a week to install and try. A release is a signed bundle (`.aab`).
 3. And these **variables**, the same values the website is built with:
    `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`.
 4. In Google Play Console, create the app, keep Play App Signing switched on,
-   and upload the first bundle by hand to the internal testing track.
+   and upload the first bundle by hand. Every step and every answer Play
+   Console asks for is in `docs/GOOGLE-PLAY.md`.
 
 **Each release:**
 
@@ -90,7 +99,7 @@ The version code Google Play needs is worked out from the version: `1.2.3` is
 
 ## Checklist on a real phone
 
-Run this on the internal testing build before each release.
+Run this on the closed or internal testing build before each release.
 
 1. Install it. Sign in as the owner, then a teacher, then a parent.
 2. Switch on airplane mode. The offline bar appears within a few seconds.
@@ -104,3 +113,8 @@ Run this on the internal testing build before each release.
 9. Forgot password: the email's link opens the reset page on the website.
 10. Staff check-in from the poster: the app asks for the camera, then for the
     location if the school checks it, and the check-in is recorded.
+11. Signed out: the sign-in screen shows no price or free trial, and its
+    "Privacy policy" link opens `https://theschoolmanager.site/privacy`.
+12. Signed in: Account, "Ask for my account to be deleted" opens an email app
+    with the support address, the subject "Delete my account" and the login
+    filled in; "How deleting an account works" opens the website's page.

@@ -33,7 +33,9 @@ const { LicenceGate } = await import('@/components/LicenceGate')
 const { RollLimitNotice } = await import('@/components/RollLimitNotice')
 const { InAppSubscription, MANAGED_ELSEWHERE } = await import('./InAppSubscription')
 const { Login } = await import('@/pages/Login')
-const { OFFICE_DOOR } = await import('@/auth/doors')
+const { Account } = await import('@/pages/Account')
+const { OFFICE_DOOR, PARENT_DOOR } = await import('@/auth/doors')
+const { privacyUrl, deleteAccountUrl, supportEmail } = await import('@/lib/config')
 
 const ME = '11111111-1111-1111-1111-111111111111'
 const SCHOOL = '22222222-2222-2222-2222-222222222222'
@@ -138,6 +140,58 @@ describe('asking for room, and signing up', () => {
     asApp()
     open(createElement(Login, { door: OFFICE_DOOR }), {}, null)
     expect(screen.queryByText(/free 14-day trial/)).toBeNull()
+  })
+})
+
+describe('the sign-in screens in the app', () => {
+  // The office door's line under the form was "Priced by the size of your
+  // roll. 14 days free." at a phone's width: the first thing a reviewer read.
+  const SELLING = /priced|14 days free|free trial|\bRs\b/i
+
+  it('the office door says nothing about price or a trial inside the app', () => {
+    open(createElement(Login, { door: OFFICE_DOOR }), {}, null)
+    expect(document.body.textContent).toMatch(/14 days free/)
+    cleanup()
+    asApp()
+    open(createElement(Login, { door: OFFICE_DOOR }), {}, null)
+    expect(document.body.textContent).not.toMatch(SELLING)
+  })
+
+  it('every door links the privacy policy, in the app and in a browser', () => {
+    for (const door of [OFFICE_DOOR, PARENT_DOOR]) {
+      for (const inApp of [false, true]) {
+        if (inApp) asApp()
+        const { container } = open(createElement(Login, { door }), {}, null)
+        expect([door.id, inApp, container.querySelector(`a[href="${privacyUrl}"]`)?.textContent])
+          .toEqual([door.id, inApp, 'Privacy policy'])
+        cleanup()
+        vi.unstubAllGlobals()
+      }
+    }
+  })
+})
+
+describe('the account page: privacy and deleting the account', () => {
+  for (const inApp of [true, false]) {
+    it(`${inApp ? 'in the app' : 'in a browser'}: the policy, and a deletion request already written out`, () => {
+      if (inApp) asApp()
+      const { container } = open(createElement(Account), {})
+      expect(container.querySelector(`a[href="${privacyUrl}"]`)).toBeTruthy()
+      expect(container.querySelector(`a[href="${deleteAccountUrl}"]`)).toBeTruthy()
+      const ask = screen.getByText('Ask for my account to be deleted').closest('a')
+      const href = ask?.getAttribute('href') ?? ''
+      expect(href.startsWith(`mailto:${supportEmail}?`)).toBe(true)
+      const body = decodeURIComponent(href.split('body=')[1] ?? '')
+      expect(body).toContain('x@example.test')
+      expect(container.textContent).not.toMatch(MONEY)
+    })
+  }
+
+  it('a parent reaches it too: the portal and the shell both lead to /password', () => {
+    const shell = readFileSync(join(process.cwd(), 'src/components/AppShell.tsx'), 'utf8')
+    const portal = readFileSync(join(process.cwd(), 'src/pages/portal/PortalPage.tsx'), 'utf8')
+    expect(shell).toMatch(/to="\/password"[\s\S]{0,900}>Account</)
+    expect(portal).toMatch(/to="\/password"[\s\S]{0,300}Your account and password/)
   })
 })
 

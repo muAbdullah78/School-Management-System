@@ -289,7 +289,7 @@ export function PortalPage() {
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-2 px-4 pb-10">
         <Link to="/password"
           className="rounded-full bg-white px-4 py-2 text-xs font-semibold text-brand-700 shadow-sm ring-1 ring-brand-200 hover:bg-brand-50">
-          Change your password
+          Your account and password
         </Link>
         {/* New tab, so a parent reading it does not lose what they had open.
             Not inside the Android app, for the reason given in AppShell. */}
