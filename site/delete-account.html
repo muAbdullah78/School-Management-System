@@ -1,0 +1,384 @@
+<!doctype html>
+<!-- BUILT FILE. Do not edit site/*.html by hand.
+     Source: site-src/layout.html + site-src/pages/<name>.page
+     Rebuild: python3 scripts/build-site.py
+     A guard (scripts/check-site-seo.py) refuses a build that has drifted. -->
+<html lang="en-PK">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<title>Delete your account: The School Manager</title>
+<meta name="description" content="How to have your login to The School Manager deleted, from the Android app or by email, what is deleted, what your school keeps, and how long it takes.">
+<link rel="canonical" href="https://theschoolmanager.site/delete-account">
+
+<meta property="og:type" content="website">
+<meta property="og:title" content="Delete your account: The School Manager">
+<meta property="og:description" content="How to have your login to The School Manager deleted, from the Android app or by email, what is deleted, what your school keeps, and how long it takes.">
+<meta property="og:url" content="https://theschoolmanager.site/delete-account">
+<meta property="og:site_name" content="The School Manager">
+<meta property="og:locale" content="en_PK">
+<meta property="og:image" content="https://theschoolmanager.site/og.png?v=2">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The School Manager: school management software for Pakistani schools">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#FFFFFF">
+
+<!-- FAVICON. These are real files at fixed URLs, and that is the whole point.
+     This used to be a single <link rel="icon" href="data:image/svg+xml,...">.
+     A data: URI has no address, and Google fetches the favicon in a separate
+     request from the page, so there was nothing for it to ask for. There was
+     no /favicon.ico either, so Google's fallback route dead-ended too, and a
+     grey globe is what it shows when both fail.
+
+     Do NOT rename these files. Google caches a favicon against its URL, and a
+     new name means a recrawl before the icon changes. Generated from one
+     source by scripts/build-icons.mjs; scripts/check-site-seo.py refuses a
+     build where any of them is missing, is not square, or is a data: URI. -->
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" type="image/png" href="/icon-192.png" sizes="192x192">
+<link rel="icon" type="image/svg+xml" href="/icon.svg">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
+<link rel="manifest" href="/site.webmanifest">
+
+<link rel="stylesheet" href="/styles.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": "https://theschoolmanager.site/#org",
+      "name": "The School Manager",
+      "url": "https://theschoolmanager.site/",
+      "description": "School management software built in Pakistan for Pakistani private schools.",
+      "areaServed": {
+        "@type": "Country",
+        "name": "Pakistan"
+      },
+      "knowsLanguage": [
+        "en",
+        "ur"
+      ],
+      "logo": {
+        "@type": "ImageObject",
+        "@id": "https://theschoolmanager.site/#logo",
+        "url": "https://theschoolmanager.site/icon-512.png",
+        "contentUrl": "https://theschoolmanager.site/icon-512.png",
+        "width": 512,
+        "height": 512,
+        "caption": "The School Manager"
+      },
+      "image": {
+        "@id": "https://theschoolmanager.site/#logo"
+      },
+      "email": "muabdullah9987@gmail.com"
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Home",
+          "item": "https://theschoolmanager.site/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Delete your account",
+          "item": "https://theschoolmanager.site/delete-account"
+        }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+
+<a class="skip" href="#main">Skip to content</a>
+
+<div class="nav">
+  <div class="wrap nav__in">
+    <a class="brand" href="/">
+      <img src="/icon.svg" width="26" height="26" alt="" decoding="async">
+      <span>The School Manager</span>
+    </a>
+
+    <nav class="nav__links" aria-label="Sections">
+      <ul>
+        <li><a href="/fee-management">Fees</a></li>
+        <li><a href="/attendance">Attendance</a></li>
+        <li><a href="/exams-and-results">Exams</a></li>
+        <li><a href="/parent-portal">Parents</a></li>
+        <li><a href="/pricing">Pricing</a></li>
+        <li><a href="/faq">Questions</a></li>
+        <li><a href="/guides">Guides</a></li></ul>
+    </nav>
+    <!-- THREE AUDIENCES, THREE ENTRY POINTS, in increasing order of prominence
+         left to right, which is also increasing order of what this site is for.
+         A parent sent here by their child's school had none: the only mention
+         of the portal anywhere was a footer link, and the only thing in the
+         header that looked like a way in was "Sign in", which opens the school
+         office door.
+
+         The two sign-in doors sit next to each other and the trial button sits
+         apart, because that is the real division: two of these are for people
+         who already have an account and one is for somebody who has never
+         heard of us. The first arrangement put the plain "Sign in" link
+         between the two buttons, where a 15px text link reads as something
+         nobody meant to leave there.
+
+         Nothing here can send anybody to a dead end. Every door in the app
+         signs anybody in, so a parent who presses Sign in still gets where they
+         need to go: that page now carries a full-width button to theirs. This
+         just means they no longer have to.
+
+         "Parent sign in" and not "Parent portal", because the section nav now
+         carries a "Parents" entry that goes to the PAGE ABOUT the portal. Two
+         controls with one label going to two places is worse than no control,
+         and the label a parent needs is the one that says sign in.
+
+         data-app="portal" points it at the app's own parent door, and
+         site/wire.js rewrites the href to do it. The href here is the no-script
+         fallback, and /parent-portal is a better answer than nothing: the page
+         explains what the portal is and carries its own way in. -->
+    <div class="nav__cta">
+      <a class="nav__plain" href="/contact" data-app="signin">Sign in</a>
+      <a class="btn btn--ghost btn--sm" href="/parent-portal" data-app="portal">Parent sign in</a>
+      <a class="btn btn--primary" href="/pricing" data-app="signup">Start free trial</a>
+    </div>
+
+    <details class="navmenu" id="navmenu">
+      <summary aria-label="Menu">
+        <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <path d="M2 5h14M2 9h14M2 13h14" stroke-linecap="round"/>
+        </svg>
+        Menu
+      </summary>
+      <!-- Below 880px the CTA row is display:none, so this panel is the ONLY
+           way in on a phone. Which is the device almost every parent will be
+           holding, so the portal has to be in here or the whole change is
+           desktop-only.
+
+           AND IT HAS TO BE MORE THAN A ROW IN THE LIST. The first version put
+           "Parent sign in" and "Sign in" at the bottom of ten identical rows,
+           in the same 16px black as "Guides" and "Contact": a parent scanning
+           for the way in had nothing to catch their eye, which is the exact
+           complaint that started this change, moved from the header to the
+           menu. They are buttons, below a rule, because they are the only two
+           things in here that are DOORS rather than pages.
+
+           "Start free trial" is deliberately not in this list. Below 880px the
+           sticky bar at the foot of every page carries it, and between 880 and
+           1139 the header CTA row still does, so it is never more than one
+           control away without being repeated three times. -->
+      <div class="navmenu__panel">
+        <a href="/fee-management">Fees</a>
+        <a href="/attendance">Attendance</a>
+        <a href="/exams-and-results">Exams</a>
+        <a href="/parent-portal">Parents</a>
+        <a href="/pricing">Pricing</a>
+        <a href="/faq">Questions</a>
+        <a href="/guides">Guides</a>
+        <a href="/contact">Contact</a>
+        <div class="navmenu__doors">
+          <a class="btn btn--ghost" href="/parent-portal" data-app="portal">Parent sign in</a>
+          <a class="btn btn--ghost" href="/contact" data-app="signin">Sign in</a>
+        </div>
+      </div>
+    </details>
+  </div>
+</div>
+
+<p id="wire-warning" hidden class="wrap small" style="padding-top:12px;color:var(--due-800)">
+  This page is not yet pointed at the software. Set APP_URL in config.js on the deployment.
+</p>
+
+<main id="main" tabindex="-1">
+<nav class="wrap crumb" aria-label="Breadcrumb">
+  <a href="/">Home</a>
+  <span aria-hidden="true">/</span>
+  <span aria-current="page">Delete your account</span>
+</nav>
+
+<section class="section">
+  <div class="wrap prose">
+    <span class="eyebrow">Your account</span>
+    <h1>Delete your account</h1>
+    <div class="meta">
+      <span>For The School Manager: the Android app, the Windows program and the website</span>
+      <span>Last updated 5 December 2026</span>
+    </div>
+
+    <p>
+      The School Manager is school management software made for Pakistani schools.
+      Logins are made by a school, for its owner, principal, office staff,
+      teachers and parents. This page says how to have your login deleted, and
+      what happens to your information when it is.
+    </p>
+
+    <h2>How to ask</h2>
+    <p>Any one of these works. You do not need to do more than one.</p>
+    <ol>
+      <li>
+        <b>In the Android app:</b> sign in, open <b>Account</b> (at the bottom of
+        the menu; parents find <b>Your account and password</b> at the bottom of
+        the portal), and press <b>Ask for my account to be deleted</b>. It opens an
+        email to us with your login already written in. Send it.
+      </li>
+      <li>
+        <b>By email, from anywhere:</b> write to
+        <a href="mailto:muabdullah9987@gmail.com?subject=Delete%20my%20account">muabdullah9987@gmail.com</a>
+        with the subject "Delete my account", the email address you sign in with,
+        and the name of your school.
+      </li>
+      <li>
+        <b>Through your school:</b> ask your school office. The owner or principal
+        can remove a login straight away, and every school can see who has a login.
+      </li>
+    </ol>
+
+    <h2>What happens next</h2>
+    <ul>
+      <li>We reply to say we have your request.</li>
+      <li>
+        We check with your school that the login is yours, because the login
+        belongs to the school's account, and so that nobody can have somebody
+        else's login removed.
+      </li>
+      <li>
+        We delete it, or switch it off as explained below, within 30 days of your
+        request, and tell you when it is done.
+      </li>
+    </ul>
+
+    <h2>What is deleted</h2>
+    <ul>
+      <li>
+        <b>A login that has never recorded anything</b> is deleted completely: the
+        email address you sign in with, your password, your name on the login,
+        and its role.
+      </li>
+      <li>
+        <b>What the app kept on your phone.</b> Signing out removes the copies the
+        app kept for working offline. Uninstalling the app removes everything it
+        stored.
+      </li>
+    </ul>
+
+    <h2>What is kept, and why</h2>
+    <ul>
+      <li>
+        <b>A login that has recorded something</b>, such as a fee taken, a register
+        marked or marks entered, is switched off for good instead of deleted. It
+        can never sign in again, and its name stays on the entries it made. A
+        school's fee book and registers must stay whole, and every receipt and
+        correction keeps the name of whoever made it, so that money cannot be
+        taken or changed unseen.
+      </li>
+      <li>
+        <b>The school's logs</b>: who changed what and when, and which phone or
+        computer worked offline (an id the app made for itself, the kind of device
+        and the app's version). They are part of the same safeguard, and are kept
+        with the school's records.
+      </li>
+      <li>
+        <b>The school's own records</b> about pupils, families and staff, such as
+        admissions, fees billed and paid, receipts, attendance and results, belong
+        to the school and are kept by it for as long as it uses the software.
+        Deleting a parent's login does not delete their children's school
+        records. To have those corrected or removed, ask the school, which decides
+        what it must keep; we will help it.
+      </li>
+      <li>
+        <b>Copies in backups.</b> Our database host keeps automatic backups for a
+        short time. A deleted login is gone from them once they expire, within 30
+        days.
+      </li>
+    </ul>
+
+    <h2>A whole school</h2>
+    <p>
+      A school's owner can ask us to delete the school's records entirely, by
+      writing to
+      <a href="mailto:muabdullah9987@gmail.com?subject=Delete%20our%20school">muabdullah9987@gmail.com</a>
+      from the owner's email. We first give the school the chance to download a
+      complete copy (Settings, Backup), then delete its records and every login
+      it made within 30 days.
+    </p>
+
+    <h2>More about your information</h2>
+    <p>
+      What is kept, who can see it and where it is stored are in the
+      <a href="/privacy">privacy policy</a>.
+    </p>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot__grid">
+      <div>
+        <div class="brand" style="margin-bottom:14px">
+          <img src="/icon.svg" width="26" height="26" alt="" decoding="async">
+          <span>The School Manager</span>
+        </div>
+        <p style="max-width:34ch">
+          School management software made in Pakistan, for Pakistani schools.
+        </p>
+        <p class="foot__ur" lang="ur" dir="rtl">پاکستانی اسکولوں کے لیے بنایا گیا</p>
+      </div>
+      <div>
+        <h3>What it does</h3>
+        <a href="/fee-management">Fee management</a>
+        <a href="/attendance">Attendance</a>
+        <a href="/exams-and-results">Exams and results</a>
+        <a href="/accounts">Accounts and payroll</a>
+        <a href="/parent-portal">Parent portal</a>
+      </div>
+      <div>
+        <h3>Support</h3>
+        <a href="/pricing">Pricing</a>
+        <a href="/faq">Questions</a>
+        <a href="/reviews">What schools say</a>
+        <a href="/guides">Guides for school offices</a>
+        <a href="/guide.html">The handbook</a>
+        <ul style="list-style:none;margin:0;padding:0">
+          <li hidden><a href="/download">Download</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>Contact</h3>
+        <a href="/contact">Get in touch</a>
+        <a href="/privacy">Privacy policy</a>
+        <a href="/contact" data-app="signin">Sign in</a>
+        <a href="/contact" data-app="billing">Manage your subscription</a>
+        <a href="/contact" data-app="portal">Parent portal login</a>
+      </div>
+    </div>
+    <div class="foot__bottom">
+      <span>&copy; <span id="yr">2026</span> The School Manager</span>
+      <span>theschoolmanager.site</span>
+    </div>
+  </div>
+</footer>
+
+<div class="actionbar">
+  <a class="btn btn--primary" href="/pricing" data-app="signup">Start free trial</a>
+  <a class="btn btn--ghost" id="bar-whatsapp" href="/contact" aria-label="WhatsApp us">
+    <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+      <path d="M17 9.6a7 7 0 0 1-10.3 6.2L3 16.8l1.1-3.6A7 7 0 1 1 17 9.6z" stroke-linejoin="round"/>
+    </svg>
+    WhatsApp
+  </a>
+</div>
+
+<script src="/config.js"></script>
+<script src="/wire.js"></script>
+</body>
+</html>

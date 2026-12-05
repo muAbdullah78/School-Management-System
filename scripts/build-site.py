@@ -551,6 +551,16 @@ def main() -> int:
                 '</nav>'
             )
 
+        # The public contact address, written into the HTML rather than filled
+        # in by wire.js, on the pages Google Play's reviewers read: the privacy
+        # policy and the account deletion page must show it to a crawler that
+        # runs no JavaScript. From profiles.json, the same address the
+        # structured data claims, so there is one copy.
+        if '{{CONTACT_EMAIL}}' in body:
+            if not PROFILES.get('email'):
+                sys.exit(f'{name}: uses {{{{CONTACT_EMAIL}}}} but site-src/data/profiles.json has no email')
+            body = body.replace('{{CONTACT_EMAIL}}', PROFILES['email'])
+
         body = body.replace(
             '{{REVIEWS}}',
             '    <div id="reviews-live">\n' + render_reviews(reviews) + '\n    </div>',

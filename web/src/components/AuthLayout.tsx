@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
-import { PRODUCT_NAME, config } from '@/lib/config'
+import { PRODUCT_NAME, config, privacyUrl } from '@/lib/config'
 import { schoolLabel } from '@/lib/schoolLabel'
-import type { Door } from '@/auth/doors'
+import { FOOT_FOR_BUYERS, type Door } from '@/auth/doors'
 import { isNativeApp } from '@/native/native'
 
 /**
@@ -432,10 +432,13 @@ function PortalColumn() {
           sentence lives under the form, where it replaces the trial link and
           where a phone still shows it; saying it twice on one page is how copy
           starts sounding defensive. */}
-      <li className="mt-6 border-t border-slate-200 pt-5 text-sm text-slate-600">
-        Your school pays for this, and it works in the browser on the phone you
-        are holding, with nothing to install.
-      </li>
+      {/* Not inside the Android app, where it is installed by definition. */}
+      {!isNativeApp() && (
+        <li className="mt-6 border-t border-slate-200 pt-5 text-sm text-slate-600">
+          Your school pays for this, and it works in the browser on the phone you
+          are holding, with nothing to install.
+        </li>
+      )}
     </ul>
   )
 }
@@ -500,6 +503,7 @@ export function AuthLayout({ door, schoolName, children }: AuthLayoutProps) {
    * honest label is who made the software, which is also what the domain says.
    */
   const wordmark = PRODUCT_NAME
+  const footNote = isNativeApp() && door.footNote === FOOT_FOR_BUYERS ? '' : door.footNote
 
   return (
     <div className="flex min-h-full flex-col bg-white lg:bg-slate-50">
@@ -641,11 +645,30 @@ export function AuthLayout({ door, schoolName, children }: AuthLayoutProps) {
           guaranteed to reach a parent on a phone was the monthly cost of the
           software their school buys. It is the door's own line now, and the
           parent door's says that the portal costs them nothing. */}
-      {door.footNote && (
+      {/* NOT THE SELLING LINE INSIDE THE ANDROID APP. "Priced by the size of
+          your roll. 14 days free." is a price and a trial offer, and an app on
+          Google Play may not point anybody to buy outside it. On the office
+          door at a phone's width it was the first thing a reviewer read. */}
+      {footNote && (
         <p className="border-t border-slate-200 bg-white px-5 py-4 text-center text-[13px] tabular-nums lining-nums text-slate-500 lg:hidden">
-          {door.footNote}
+          {footNote}
         </p>
       )}
+      {/* The privacy policy, at every width and on every door. Google Play
+          requires it inside the app as well as on the store listing, and a
+          sign-in page is where anyone looks for it before trusting a form with
+          a password. A new tab in a browser so a half-typed form stays put;
+          inside the app the WebView hands it to the phone's browser. */}
+      <p className="border-t border-slate-200 bg-white px-5 py-3 text-center text-[13px] text-slate-500">
+        <a
+          href={privacyUrl}
+          target="_blank"
+          rel="noopener"
+          className="inline-flex min-h-[36px] items-center rounded-lg px-2 hover:text-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+        >
+          Privacy policy
+        </a>
+      </p>
     </div>
   )
 }

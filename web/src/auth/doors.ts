@@ -71,7 +71,7 @@ export type DoorColumn = 'selling' | 'portal' | 'office' | 'none'
  * typed, read from the database. So this line says what stays true whatever
  * the price list says, and the price is said once, where it is read live.
  */
-const FOOT_FOR_BUYERS = 'Priced by the size of your roll. 14 days free. All modules included.'
+export const FOOT_FOR_BUYERS = 'Priced by the size of your roll. 14 days free. All modules included.'
 
 export interface Door {
   id: 'office' | 'parents' | 'operator' | 'signup'
