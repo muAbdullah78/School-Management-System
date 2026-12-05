@@ -13,6 +13,7 @@ import { TERM_LABEL } from '@/lib/plans'
 import { formatPkr } from '@/lib/licence'
 import { fmtDate } from '@/lib/format'
 import { monthStart, today } from '@/lib/dates'
+import { REQUIRED_SCHEMA, bundlesToPaste, migrationLabel } from '@/lib/serverInfo'
 import { money, PaymentOutcome, statusWords, wholeRupees } from './status'
 import { SchoolsTable, type QuickKind } from './SchoolsTable'
 import { SchoolDrawer, type DrawerTab } from './SchoolDrawer'
@@ -28,13 +29,14 @@ import { Publishing } from './Publishing'
 import { LeftBehind } from './LeftBehind'
 import { RoomRequests } from './RoomRequests'
 import { UnattachedLogins } from './UnattachedLogins'
+import { AppErrors } from './AppErrors'
 import { Reviews } from './Reviews'
-import { paymentClaims, dueSoon, platformSettings, orphanReport, unattachedLogins, limitRequests } from '@/lib/platform'
+import { paymentClaims, dueSoon, platformSettings, orphanReport, unattachedLogins, limitRequests, platformAppErrors } from '@/lib/platform'
 
 const FIELD = 'rounded border border-slate-300 px-2 py-1.5 text-sm'
 
 type Tab = 'schools' | 'renewals' | 'claims' | 'business' | 'publishing' | 'billing'
-  | 'leftbehind' | 'reviews' | 'strandedlogins' | 'roomrequests' | 'discounts'
+  | 'leftbehind' | 'reviews' | 'strandedlogins' | 'roomrequests' | 'discounts' | 'apperrors'
 
 // What each screen is FOR, in one line, because the heading alone does not say.
 // "Renewals" and "Payments reported" are both about money arriving and a person
@@ -51,6 +53,7 @@ const TAB_SUBTITLE: Record<Tab, string> = {
   leftbehind: 'Records whose school no longer exists. Normally none.',
   reviews: 'What schools have said publicly, and anything reported as abuse.',
   strandedlogins: 'People who can sign in and have no school. Should be none, ever.',
+  apperrors: 'What broke on schools\' screens, as the app reported it.',
 }
 
 const TAB_TITLE: Record<Tab, string> = {
@@ -65,6 +68,7 @@ const TAB_TITLE: Record<Tab, string> = {
   leftbehind: 'Records with no school',
   reviews: 'What schools say',
   strandedlogins: 'Logins with no school',
+  apperrors: 'App errors',
 }
 
 // today() USED TO BE `new Date().toISOString().slice(0, 10)`, which is today in
@@ -150,6 +154,16 @@ export function PlatformPage() {
   const strandedCount = useQuery({
     queryKey: ['unattachedLogins', 'count'],
     queryFn: async () => (await unattachedLogins()).length,
+    enabled: isAdmin.data === true,
+    retry: false,
+  })
+  // Errors the app reported from schools' screens and nobody has marked fixed.
+  // The same query the panel opens with, so opening it costs nothing. On a
+  // database without 0159 this fails, and the tab simply does not appear.
+  const appErrorCount = useQuery({
+    queryKey: ['appErrors', false],
+    queryFn: () => platformAppErrors(false),
+    select: (rows) => rows.length,
     enabled: isAdmin.data === true,
     retry: false,
   })
@@ -321,6 +335,12 @@ export function PlatformPage() {
             <TabButton now={tab} me="strandedlogins" set={setTab} label="Logins with no school"
               badge={strandedCount.data} warn />
           )}
+          {/* Same rule again, and it stays while it is open: marking the last
+              one fixed must not pull the screen out from under the operator. */}
+          {((appErrorCount.data ?? 0) > 0 || tab === 'apperrors') && (
+            <TabButton now={tab} me="apperrors" set={setTab} label="App errors"
+              badge={appErrorCount.data} />
+          )}
         </nav>
 
         {tab === 'renewals' && (
@@ -356,6 +376,7 @@ export function PlatformPage() {
         {tab === 'billing' && <BillingSettings />}
         {tab === 'leftbehind' && <LeftBehind />}
         {tab === 'strandedlogins' && <UnattachedLogins />}
+        {tab === 'apperrors' && <AppErrors />}
         {tab === 'reviews' && <Reviews />}
 
         {tab === 'schools' && <>
@@ -526,8 +547,15 @@ export function PlatformPage() {
  *  - AN EMPTY LEDGER on a database that has the table. 0069 refuses to seed
  *    unless it can prove all six shipped bundles are present, so empty means
  *    "this database is incomplete and I would be lying if I gave you a number".
+ *
+ * And a third, which it used to miss: A DATABASE BEHIND THIS APP. "Up to date"
+ * was decided by gaps alone, so a database that simply never had the newest
+ * bundles pasted (no hole, just a shorter list) was called up to date while
+ * the screens that needed those bundles failed. It is now compared with the
+ * migration this build of the app was written against (REQUIRED_SCHEMA), and
+ * names the bundle files to paste, in order.
  */
-function SchemaStrip({ state, error }: { state?: SchemaState; error: Error | null }) {
+export function SchemaStrip({ state, error }: { state?: SchemaState; error: Error | null }) {
   // Before bundle 7 is pasted, fn_platform_schema_state does not exist and this
   // errors. Saying so plainly beats a blank space, because the fix is one paste.
   if (error) {
@@ -553,6 +581,36 @@ function SchemaStrip({ state, error }: { state?: SchemaState; error: Error | nul
   }
 
   const gaps = state.gaps_total > 0
+  const have = state.latest ? parseInt(state.latest.slice(0, 4), 10) : NaN
+  if (Number.isFinite(have) && have < REQUIRED_SCHEMA) {
+    const paste = bundlesToPaste(have)
+    return (
+      <div className="rounded border border-danger-300 bg-danger-50 px-3 py-2 text-sm text-danger-900">
+        <span className="font-medium">The database is behind this version of the app.</span>{' '}
+        It has migrations up to {migrationLabel(have)}; the app needs {migrationLabel(REQUIRED_SCHEMA)}, and
+        screens that use the newer ones fail until it has them.
+        <div className="mt-1">
+          Paste {paste.length === 1 ? 'this file' : 'these files, one at a time, in this order,'} into the Supabase
+          SQL editor and press Run, then run <code className="rounded bg-danger-100 px-1">supabase/verify.sql</code>:
+        </div>
+        <ol className="mt-1 list-decimal pl-6">
+          {paste.map((f) => (
+            <li key={f}><code className="rounded bg-danger-100 px-1">supabase/bundles/{f}</code></li>
+          ))}
+        </ol>
+        {gaps && (
+          <div className="mt-1 font-medium">
+            Also missing in the middle: {state.gaps.join(', ')}
+            {state.gaps_total > state.gaps.length && ` … and ${state.gaps_total - state.gaps.length} more`}.
+            {' '}Run <code className="rounded bg-danger-100 px-1">supabase/repair/detect.sql</code> to see which bundles hold them.
+          </div>
+        )}
+      </div>
+    )
+  }
+  // A database AHEAD of this build is the website not having deployed yet
+  // (or its deploy having failed): worth a word, not an alarm.
+  const ahead = Number.isFinite(have) && have > REQUIRED_SCHEMA
   // QUIET WHEN IT IS FINE. On a healthy day this said "Schema 38 migrations
   // applied · latest 0105_the_leave_the_school_approved" in a box above the
   // customer list, every day, forever. That is build output, and a business
@@ -560,6 +618,15 @@ function SchemaStrip({ state, error }: { state?: SchemaState; error: Error | nul
   // top of the page, which is where the money is. It still goes loud, in red and
   // at full size, the moment there is a gap: that is the case it was written
   // for, and the case where a school is silently missing fifteen migrations.
+  if (!gaps && ahead) {
+    return (
+      <div className="text-xs text-due-800">
+        Database at {migrationLabel(have)}, newer than this page ({migrationLabel(REQUIRED_SCHEMA)}). Reload the
+        page; if this stays, the newest version of the website has not deployed, and the latest Cloudflare build
+        says why.
+      </div>
+    )
+  }
   if (!gaps) {
     return (
       <details className="text-xs text-slate-400">

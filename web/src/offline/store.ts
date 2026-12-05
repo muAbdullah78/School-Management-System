@@ -73,6 +73,14 @@ export interface UserState {
   waiting: { code: string; error: string } | null
   /** Why sending has stopped altogether (the app is too old, the login is switched off). */
   stopped: string | null
+  /**
+   * Why the last hello failed, when the server answered and said no (the
+   * database has not been updated for this app, the login is not active). A
+   * device that has never had a hello says this instead of blaming the
+   * internet. Cleared by the next hello that gets through. Optional: states
+   * saved before it existed have none.
+   */
+  hello_error?: string | null
   /** Shown once after the school switched this device off and its work was handed in. */
   revoked_notice: string | null
   /**
@@ -99,7 +107,7 @@ export function blankState(user: UserRef): UserState {
   return {
     key: `user:${user.userId}`, user_id: user.userId, school_id: user.schoolId,
     hello: null, clock: { ...NO_CLOCK }, receipt_next: null, last_sync_wall: null,
-    waiting: null, stopped: null, revoked_notice: null, handed_in: [],
+    waiting: null, stopped: null, hello_error: null, revoked_notice: null, handed_in: [],
   }
 }
 

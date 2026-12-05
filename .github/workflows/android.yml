@@ -61,10 +61,15 @@ jobs:
             echo "::error::Set the repository variables VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY (Settings, Secrets and variables, Actions, Variables). Without them the app opens on 'not connected'."
             exit 1
           fi
-          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
-            name="${GITHUB_REF_NAME#android-v}"
-          else
-            name="$(node -p "require('./mobile/package.json').version")"
+          # ONE VERSION: "version" in web/package.json. The app inside the
+          # bundle reports it (offline hello, error reports, the operator's
+          # device list) and the database compares it, so Google Play's
+          # versionName must be the same number. A tag that names another is
+          # refused rather than shipped as a phone that says two things.
+          name="$(node -p "require('./web/package.json').version")"
+          if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "${GITHUB_REF_NAME#android-v}" != "$name" ]; then
+            echo "::error::The tag says ${GITHUB_REF_NAME#android-v} but web/package.json says $name. Set \"version\" in web/package.json and mobile/package.json to ${GITHUB_REF_NAME#android-v}, commit, and tag that commit."
+            exit 1
           fi
           if ! echo "$name" | grep -Eq '^[0-9]+\.[0-9]{1,2}\.[0-9]{1,2}$'; then
             echo "::error::'$name' is not a version like 1.0.0 (minor and patch below 100)"
@@ -75,11 +80,16 @@ jobs:
           echo "APP_VERSION_NAME=$name" >> "$GITHUB_ENV"
           echo "APP_VERSION_CODE=$((major * 10000 + minor * 100 + patch))" >> "$GITHUB_ENV"
 
+      # A release is checked against the live database first: an app on a phone
+      # cannot be called back, so one written for migrations the database does
+      # not have yet must not ship (web/scripts/check-live-schema.mjs says what
+      # to paste). A pull request's debug APK is not checked.
       - name: Build the web app for the phone
         working-directory: web
         env:
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+          SCHEMA_GATE: ${{ github.event_name != 'pull_request' && 'required' || '' }}
         run: |
           npm ci
           npm run build

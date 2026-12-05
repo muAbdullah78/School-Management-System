@@ -3,9 +3,9 @@
 // repeat answered with the first answer, a deferred answer stopping the batch.
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { OfflineEngine, refusalFor, type Api, type Legacy, type LegacyBatch } from './engine'
+import { OfflineEngine, refusalFor, helloProblem, MSG_SERVER_BEHIND, type Api, type Legacy, type LegacyBatch } from './engine'
 import { OfflineStore, OfflineRefusal, type UserRef } from './store'
-import type { ApplyAnswer, Command, CommandResult, Hello } from './server'
+import { ServerError, type ApplyAnswer, type Command, type CommandResult, type Hello } from './server'
 import { takeReceipt, receiptsLeft, settleNext } from './receipts'
 import { measure, observe, wentBackwards, serverNow } from './clock'
 import { compareVersions } from './device'
@@ -24,9 +24,12 @@ class FakeServer implements Api {
   failApply = false
   loseNextAnswer = false
   failHello = false
+  /** The server answers the hello with this error instead (a refusal, a missing function). */
+  helloError: ServerError | null = null
 
   async hello(): Promise<Hello> {
     if (this.failHello) throw new TypeError('Failed to fetch')
+    if (this.helloError) throw this.helloError
     return {
       server_time: new Date(this.now + this.ahead * 1000).toISOString(),
       status: 'active', role: 'principal', can_write: true, revoked: false,
@@ -88,6 +91,47 @@ const pay = (who: string, amount: number) => ({
 describe('saving work offline', () => {
   it('refuses before the device has ever connected, with a sentence', async () => {
     await expect(engine.enqueue(user, pay('ali', 500))).rejects.toThrow(/has not connected to the school yet/)
+  })
+
+  // The database did not have fn_sync_hello (bundle 57 not pasted), and a
+  // device that was online was told it "has not connected to the school yet".
+  it('says the server needs updating, not that the internet is down, when the hello function is missing', async () => {
+    server.helloError = new ServerError(
+      'Could not find the function public.fn_sync_hello(p_app_version, p_device_id, p_platform, p_receipt_next) in the schema cache',
+      'PGRST202')
+    const report = await engine.sync(user)
+    expect(report.reached).toBe(false)
+    expect(report.error).toBe(MSG_SERVER_BEHIND)
+    await expect(engine.enqueue(user, pay('ali', 500))).rejects.toThrow(MSG_SERVER_BEHIND)
+    expect(await engine.refusal(user, 'fees.payment')).toBe(MSG_SERVER_BEHIND)
+
+    // The database is updated: the next hello clears it and work can be saved.
+    server.helloError = null
+    expect((await engine.sync(user)).reached).toBe(true)
+    expect((await engine.snapshot(user)).state.hello_error).toBeNull()
+    expect(await engine.refusal(user, 'fees.payment')).toBeNull()
+  })
+
+  it('passes on the sentence the server raised when it refused the hello', async () => {
+    server.helloError = new ServerError(
+      'This login is not active in a school. Ask the school office to switch it back on.', '42501')
+    await engine.sync(user)
+    expect(await engine.refusal(user, 'fees.payment')).toMatch(/not active in a school/)
+  })
+
+  it('still blames the connection when the hello never reached the server, and keeps no reason', async () => {
+    server.failHello = true
+    const report = await engine.sync(user)
+    expect(report.error).toBe('No connection to the server.')
+    expect((await engine.snapshot(user)).state.hello_error ?? null).toBeNull()
+    expect(await engine.refusal(user, 'fees.payment')).toMatch(/has not connected to the school yet/)
+  })
+
+  it('puts PostgREST\'s own errors into words', () => {
+    expect(helloProblem(new ServerError('x', 'PGRST202'))).toBe(MSG_SERVER_BEHIND)
+    expect(helloProblem(new ServerError('JWT expired', 'PGRST301'))).toMatch(/sign in again/i)
+    expect(helloProblem(new ServerError('weird', 'PGRST000'))).toMatch(/did not answer properly/)
+    expect(helloProblem(new ServerError('Your login cannot do that.', 'P0001'))).toBe('Your login cannot do that.')
   })
 
   it('dates work on the server clock and prints receipts from the block, in order', async () => {
@@ -414,5 +458,58 @@ describe('the small rules', () => {
       key: 'k', user_id: 'u', school_id: 's', hello: null, clock: { offset_ms: 0, measured_wall: null, last_seen_wall: 0 },
       receipt_next: null, last_sync_wall: null, waiting: null, stopped: null, revoked_notice: null,
     }, 'fees.payment', T0)).toMatch(/Connect to the internet once/)
+  })
+})
+
+describe('what the vendor hears of (onUnexpected)', () => {
+  function watched() {
+    const seen: unknown[] = []
+    engine.close()
+    engine = new OfflineEngine({
+      store, deviceId: 'dev-1', platform: 'android', api: server,
+      wall: () => wall, lock: async (_n, fn) => fn(), onUnexpected: (e) => seen.push(e),
+    })
+    return seen
+  }
+
+  it('is not told of a server answer, whatever it says', async () => {
+    const seen = watched()
+    server.helloError = new ServerError('Could not find the function public.fn_sync_hello', 'PGRST202')
+    await engine.sync(user)
+    server.helloError = new ServerError('TypeError: Failed to fetch', null)
+    await engine.sync(user)
+    expect(seen).toEqual([])
+  })
+
+  it('is told of a fault in this code, and the work stays to go next time', async () => {
+    const seen = watched()
+    await engine.sync(user)
+    await engine.enqueue(user, pay('ali', 500))
+    const bug = new TypeError("Cannot read properties of undefined (reading 'results')")
+    server.apply = async () => { throw bug }
+    const report = await engine.sync(user)
+    expect(seen).toEqual([bug])
+    expect(report.applied).toBe(0)
+    expect((await engine.snapshot(user)).pending).toBe(1)
+  })
+
+  it('is told when refreshing the offline copies fails for a reason that is not the network', async () => {
+    const seen = watched()
+    const broke = new Error('QuotaExceededError: the quota has been exceeded')
+    await engine.sync(user, async () => { throw broke })
+    expect(seen).toEqual([broke])
+  })
+
+  it('cannot stop a sync by failing itself', async () => {
+    engine.close()
+    engine = new OfflineEngine({
+      store, deviceId: 'dev-1', platform: 'android', api: server,
+      wall: () => wall, lock: async (_n, fn) => fn(), onUnexpected: () => { throw new Error('reporter broke') },
+    })
+    await engine.sync(user)
+    await engine.enqueue(user, pay('ali', 500))
+    const report = await engine.sync(user, async () => { throw new Error('copies failed') })
+    expect(report.applied).toBe(1)
+    expect(report.error).toBe('copies failed')
   })
 })

@@ -22,6 +22,7 @@ import { getQueue, ownedBy, subscribe as subscribeLegacy } from '@/lib/offlineQu
 import { onServedFromCopy } from './readCache'
 import { warmPacks } from './packs'
 import { readStore } from '@/lib/supabase'
+import { reportError } from '@/lib/errorReport'
 
 const WRITERS = new Set(['owner', 'principal', 'class_teacher', 'subject_teacher'])
 const READERS = new Set(['parent', 'readonly'])
@@ -83,6 +84,7 @@ function engine(): OfflineEngine | null {
   if (typeof indexedDB === 'undefined') return null
   shared ??= new OfflineEngine({
     store: new OfflineStore(), deviceId: deviceId(), platform: platform(), legacy: legacyQueue,
+    onUnexpected: (e) => reportError('sync', e),
   })
   return shared
 }

@@ -12,6 +12,7 @@ import { AskDialog } from '@/components/AskDialog'
 import { LicenceBanner } from '@/components/LicenceBanner'
 import { OperatorBanner } from './OperatorBanner'
 import { AnnouncementBanner } from './AnnouncementBanner'
+import { ServerCompatBanner } from './ServerCompat'
 import { NAV_ICONS, IconBook, IconLogout, IconAlert, IconMenu, IconX, IconLock, IconSidebarFold } from '@/components/icons'
 import { EmptyState } from '@/components/ui'
 import { GlobalSearch } from '@/components/GlobalSearch'
@@ -545,6 +546,9 @@ export function AppShell() {
             else's data" outranks "your subscription expires on Friday": one
             is about what you are looking at right now. */}
         <OperatorBanner />
+        {/* "This app is out of date" or "the update is unfinished" outranks the
+            licence: it is about whether what follows on this screen works. */}
+        <ServerCompatBanner />
         <LicenceBanner />
         {/* BELOW both. "Somebody from the vendor is in your data" and "your
             licence expires Friday" are both about this school; a maintenance

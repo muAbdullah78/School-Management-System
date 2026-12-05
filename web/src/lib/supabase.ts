@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { config, isConfigured } from './config'
 import { cachingFetch, ReadStore } from '@/offline/readCache'
+import { watchServerErrors } from './errorReport'
 
 /**
  * The offline copies (web/src/offline/readCache.ts) sit in front of every
@@ -16,15 +17,20 @@ export const readStore: ReadStore | null =
  * at a Supabase project (missing env vars), this is `null` and the UI shows a
  * "Not configured" screen instead of crashing.
  */
+// Every answer passes the error watcher (errorReport.ts) first: a fault in the
+// database's own code is reported whatever the screen does with it. The offline
+// copies sit outside that, so a read answered from a copy reports nothing.
+const watched = watchServerErrors((...a: Parameters<typeof fetch>) => fetch(...a))
+
 export const supabase: SupabaseClient | null = isConfigured
   ? createClient(config.supabaseUrl!, config.supabaseAnonKey!, {
-      ...(readStore ? {
-        global: {
-          fetch: cachingFetch((...a: Parameters<typeof fetch>) => fetch(...a), {
-            store: readStore, restBase: `${config.supabaseUrl!.replace(/\/+$/, '')}/rest/v1/`,
-          }),
-        },
-      } : {}),
+      global: {
+        fetch: readStore
+          ? cachingFetch(watched, {
+              store: readStore, restBase: `${config.supabaseUrl!.replace(/\/+$/, '')}/rest/v1/`,
+            })
+          : watched,
+      },
       auth: {
         persistSession: true,
         autoRefreshToken: true,

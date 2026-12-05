@@ -3,6 +3,7 @@ import { PRODUCT_NAME, config, privacyUrl } from '@/lib/config'
 import { schoolLabel } from '@/lib/schoolLabel'
 import { FOOT_FOR_BUYERS, type Door } from '@/auth/doors'
 import { isNativeApp } from '@/native/native'
+import { ServerCompatBanner } from './ServerCompat'
 
 /**
  * The frame around every screen a visitor sees BEFORE they are signed in:
@@ -550,6 +551,9 @@ export function AuthLayout({ door, schoolName, children }: AuthLayoutProps) {
           )}
         </div>
       </header>
+      {/* An out-of-date phone is told here, before anybody signs in: the sign-in
+          screen is where it first meets the database. */}
+      <ServerCompatBanner />
 
       {/* ----------------------------------------------------------- body --
           Form column first in the DOM and first in the grid, at 1fr, with the

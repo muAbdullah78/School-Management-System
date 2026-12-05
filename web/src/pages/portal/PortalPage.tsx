@@ -45,6 +45,7 @@ import { PortalAttendance, attendanceKey, monthRange } from './PortalAttendance'
 import { PortalResults } from './PortalResults'
 import { PCard, Problem, Skeleton, firstName, isBirthday, markText, pct, shortDate } from './portalKit'
 import { OfflineStatus } from '@/offline/OfflineStatus'
+import { ServerCompatBanner } from '@/components/ServerCompat'
 import { isNativeApp } from '@/native/native'
 
 type Tab = 'fees' | 'attendance' | 'results'
@@ -134,18 +135,23 @@ export function PortalPage() {
 
   if (me.isError) {
     return (
-      <div className="flex min-h-full items-center justify-center bg-slate-50 p-6">
-        <EmptyState
-          icon={<IconAlert />}
-          title="Could not load your account"
-          message={(me.error as Error).message}
-          action={
-            <div className="flex gap-2">
-              <Button variant="soft" onClick={() => void me.refetch()}>Try again</Button>
-              <Button variant="soft" tone="neutral" onClick={() => void signOut()}>Sign out</Button>
-            </div>
-          }
-        />
+      <div className="flex min-h-full flex-col bg-slate-50">
+        {/* Here too: an app or a database out of step is the likeliest reason
+            the account will not load, and the message below cannot say so. */}
+        <ServerCompatBanner />
+        <div className="flex flex-1 items-center justify-center p-6">
+          <EmptyState
+            icon={<IconAlert />}
+            title="Could not load your account"
+            message={(me.error as Error).message}
+            action={
+              <div className="flex gap-2">
+                <Button variant="soft" onClick={() => void me.refetch()}>Try again</Button>
+                <Button variant="soft" tone="neutral" onClick={() => void signOut()}>Sign out</Button>
+              </div>
+            }
+          />
+        </div>
       </div>
     )
   }
@@ -156,6 +162,8 @@ export function PortalPage() {
     /* min-h-full rather than min-h-screen: 100vh on a phone is the height with
        the address bar hidden, so a short page bounced with nothing to scroll. */
     <div className="min-h-full bg-slate-50">
+      {/* A parent's phone that has not taken an update in months is told here. */}
+      <ServerCompatBanner />
       {/* Says so when the page is showing saved copies: no signal, or one too
           slow to wait for. */}
       <OfflineStatus />

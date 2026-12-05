@@ -5,8 +5,9 @@ apply plugin: 'com.android.application'
  * debug APK on any machine and a signed release bundle in CI
  * (.github/workflows/android.yml). Nothing secret is in this repository.
  *
- *   APP_VERSION_NAME   e.g. 1.0.0, shown in Google Play. Matches APP_VERSION
- *                      in web/src/offline/device.ts for the release.
+ *   APP_VERSION_NAME   e.g. 1.0.0, shown in Google Play. android.yml takes it
+ *                      from "version" in web/package.json, the same number the
+ *                      app inside reports and the database compares.
  *   APP_VERSION_CODE   a whole number that only ever goes up; Google Play
  *                      refuses an upload whose code it has seen before.
  *   ANDROID_KEYSTORE_FILE, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS,

@@ -29,7 +29,15 @@ being public.
 On 5 December 2026 the live database (`gtknkvcbjiuuwgndkztc`) did not have
 migration 0157. The live website already runs the code that needs it, so until
 it is pasted **owners and principals cannot take fees, record expenses or admit
-pupils on the website**, and the Android app cannot work offline.
+pupils on the website**, and the Android app cannot work offline. This release
+adds two more, 0158 and 0159: the app and the database check that they match,
+and errors in the app reach you in the console.
+
+**Do this before you merge anything in step 2.** From this release on, the
+website's production build asks the live database whether it is ready for the
+new code, and stops if it is not. Merging first does no harm (the website
+already online stays as it is, and the build log names the files to paste),
+but nothing new goes online until the database is updated.
 
 1. Open <https://supabase.com/dashboard>, sign in with the account that owns
    the live project, and open the project whose URL starts
@@ -43,10 +51,23 @@ pupils on the website**, and the Android app cannot work offline.
    names: New query, paste the **whole** file, **Run**, and wait for it to
    finish before the next. "Success. No rows returned" is right. If one fails,
    stop and send the error; nothing from that file was written, because each
-   file runs as one transaction. The last three are also in `supabase/bundles/`
-   under friendlier names, with the same content:
+   file runs as one transaction. The newest ones are also in `supabase/bundles/`
+   under friendlier names, with the same content, and pasting a bundle is the
+   simplest way:
    - 0155 and 0156: `56_three_plans_and_paying_first.sql` (one paste for both)
    - 0157: `57_the_work_goes_on_without_the_internet.sql`
+   - 0158 and 0159: `58_the_app_and_the_database_keep_in_step.sql` (one paste for both)
+
+   Pasting a bundle that is already in changes nothing, so when in doubt,
+   paste 56, 57 and 58 in that order.
+
+   **If Supabase shows "Potential issue detected"** about Row Level Security,
+   press **Run without RLS**, never **Run and enable RLS**. That button adds a
+   line of its own to the end of the file, which is what caused the
+   `relation "the" does not exist` error on 5 December (the editor misread a
+   sentence inside the file as a table name). The files are now checked for
+   anything that sets the warning off, so it should not appear; every table
+   they create has its security switched on inside the file itself.
 5. Run `detect.sql` again. Every row should now say `present`.
 6. Run `supabase/verify.sql` the same way. Every row should say PASS. Rows
    that say ACTION NEEDED about your billing details or the Windows installer
@@ -154,12 +175,14 @@ Delete `upload.b64.txt` afterwards. Never commit `upload.jks` to the repository.
    **Artifacts**, download `school-manager-android-1.0.0-aab`, and unzip it.
    Inside is `app-release.aab`: that is what you upload.
 
-The version comes from `"version"` in `mobile/package.json` (1.0.0 now). For
-later releases see step 9.
+The version comes from `"version"` in `web/package.json` (1.0.0 now), and
+`mobile/package.json` must say the same. For later releases see step 9.
 
 If the run fails at "A release names its version and has the school database
 settings" or "The upload key is missing", a variable or a secret from step 3 is
-missing or misspelt.
+missing or misspelt. If it fails at "Build the web app for the phone" with
+**live database check**, the database is behind this version of the app: paste
+the bundles the message names (step 1), then run the workflow again.
 
 ## 5. The demo school for Google's reviewers
 
@@ -321,8 +344,10 @@ form; the answers:
 **Data types.** Tick these. For every one: **Collected** yes, **Shared** no
 (Supabase and Cloudflare are service providers, which Google does not count as
 sharing), **Processed ephemerally** no, **Required** (users cannot turn it
-off), and the purposes in the right-hand column. Never advertising, never
-analytics.
+off), and the purposes in the right-hand column. Never advertising. Analytics
+appears only on the two error-report rows, because that is the purpose Google's
+form uses for finding and fixing crashes; nothing in the app measures how
+people use it.
 
 | Data type | Purposes |
 |---|---|
@@ -338,10 +363,18 @@ analytics.
 | App activity: Other user-generated content (registers, marks, notes the school types) | App functionality |
 | App activity: Other actions (who changed what, and when) | App functionality, Fraud prevention, security and compliance |
 | Device or other IDs (an id the app makes for itself) | App functionality, Fraud prevention, security and compliance |
+| App info and performance: Crash logs (what went wrong when a screen broke) | Analytics |
+| App info and performance: Diagnostics (the app's version and build, the browser or phone it ran in) | Analytics |
+
+The two error-report rows are what the app sends when something goes wrong
+(web/src/lib/errorReport.ts, migration 0159, the console's **App errors**
+tab). It sends nothing anybody typed, the database removes anything that
+looks like an email address, a phone or CNIC number or a sign-in code, and a
+report records the school and the role but not the person. The privacy page
+says the same under "What is kept".
 
 Not collected: messages, contacts, calendar, files and docs, audio, health and
-fitness, web browsing, app info and performance (crash logs, diagnostics),
-advertising IDs.
+fitness, web browsing, other app performance data, advertising IDs.
 
 Press **Save**, then **Submit** on the summary.
 
@@ -396,9 +429,11 @@ in). You can do this now or at step 8.
 ## 9. Every later update
 
 1. On the phone, run the checklist in `mobile/README.md`.
-2. Set `"version"` in `mobile/package.json` to the next number (`1.0.1`, then
-   `1.0.2`, or `1.1.0` for something bigger). Google refuses a version code it
-   has seen; the build works it out from the version (`1.0.1` is `10001`).
+2. Set `"version"` in `web/package.json` and `mobile/package.json` to the next
+   number, the same in both (`1.0.1`, then `1.0.2`, or `1.1.0` for something
+   bigger). Google refuses a version code it has seen; the build works it out
+   from the version (`1.0.1` is `10001`). If the release needs new database
+   bundles, paste them first: the build checks.
 3. Merge to `main`, then GitHub, **Actions**, **Android app**, **Run
    workflow**, or tag it: `git tag android-v1.0.1 && git push origin android-v1.0.1`.
 4. Download the `.aab` and upload it in Play Console, to the closed track first

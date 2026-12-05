@@ -63,8 +63,8 @@ Run `npx cap sync android` again after every web build. Icons and the launch
 screen are made from `site-src/icon.svg` by `node scripts/build-icons.mjs --android`.
 
 The Capacitor packages are pinned to the same versions in `web/package.json`
-and `mobile/package.json`; `node check-versions.mjs` checks that, and that the
-package name has not changed.
+and `mobile/package.json`; `node check-versions.mjs` checks that, that the
+package name has not changed, and that both files carry the same `"version"`.
 
 ## Releasing
 
@@ -90,9 +90,16 @@ for a week to install and try. A release is a signed bundle (`.aab`).
 
 **Each release:**
 
-1. Set `"version"` in `mobile/package.json` (for example `1.0.1`).
-2. Tag and push: `git tag android-v1.0.1 && git push origin android-v1.0.1`.
-3. Download the `.aab` from the workflow run and upload it in Play Console.
+1. Set `"version"` in `web/package.json` **and** `mobile/package.json` to the
+   same number (for example `1.0.1`). The web app's version is the app's one
+   version: the website shows it, error reports carry it, the database compares
+   it, and the release gives it to Google Play. The build stops if the two
+   files disagree, or if the tag names another number.
+2. Paste any new database bundles into Supabase first (`docs/DEPLOY.md`): a
+   release build asks the live database whether it is ready for this version,
+   and stops if it is not.
+3. Tag and push: `git tag android-v1.0.1 && git push origin android-v1.0.1`.
+4. Download the `.aab` from the workflow run and upload it in Play Console.
 
 The version code Google Play needs is worked out from the version: `1.2.3` is
 `10203`, so it always grows.

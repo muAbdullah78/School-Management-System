@@ -1,12 +1,12 @@
 {
   "name": "school-manager-web",
   "private": true,
-  "version": "0.0.1",
+  "version": "1.0.0",
   "type": "module",
   "description": "The School Manager application (admin desktop + teacher web, one codebase, one Supabase database per school).",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "node scripts/check-live-schema.mjs && tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "harness": "vitest run --config vitest.harness.config.ts",

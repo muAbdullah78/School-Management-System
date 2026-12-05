@@ -76,6 +76,13 @@ export function deletionRequestHref(login: string, school: string | null | undef
  */
 export const guideUrl = `${config.siteUrl.replace(/\/+$/, '')}/guide.html`
 
+/**
+ * The app's page on Google Play, where a phone takes an update. The package
+ * name is fixed for ever once uploaded; mobile/check-versions.mjs checks this
+ * line names the same one as the Android project.
+ */
+export const playStoreUrl = 'https://play.google.com/store/apps/details?id=site.theschoolmanager.app'
+
 /** True only when the app has been pointed at a Supabase project. */
 export const isConfigured = Boolean(config.supabaseUrl && config.supabaseAnonKey)
 

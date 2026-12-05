@@ -89,8 +89,12 @@ fi
 fail=0
 for b in supabase/bundles/*.sql; do
   files=$(grep -oE '^-- [0-9]{4}_[A-Za-z0-9_]+\.sql$' "$b" | sed 's/^-- //' | sort)
+  # sort -u: from 0158 on a migration also records ITSELF (so a file pasted on
+  # its own still lands in the ledger), and inside a bundle it is then named
+  # twice, once in its own body and once in the bundle's closing block. Both
+  # calls do nothing on conflict, so what must match is the set.
   recorded=$(grep -oE "fn_record_migration\('[0-9]{4}_[A-Za-z0-9_]+\.sql'" "$b" \
-               | sed "s/.*('//;s/'//" | sort)
+               | sed "s/.*('//;s/'//" | sort -u)
   if [ "$files" != "$recorded" ]; then
     echo "BUNDLE DOES NOT RECORD ITS OWN CONTENTS: $b"
     diff <(echo "$files") <(echo "$recorded") | sed 's/^/  /' || true

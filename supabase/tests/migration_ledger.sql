@@ -104,15 +104,28 @@ end $seed$;
 -- ran here. If any of its six bundle probes were wrong, or if the array_append
 -- bug that only appears on the refusal path had been left in, this is where it
 -- surfaces.
+--
+-- FROM 0158 THE MIGRATIONS RECORD THEMSELVES, so this database (built from the
+-- FILES, not the bundles) holds two kinds of row: the baseline 0001 to 0069
+-- that 0069 seeded, and every migration from 0158 on, each recorded by its own
+-- closing block. 0070 to 0157 are recorded only by the bundles that carry them,
+-- which this database never ran, so they are the one gap there may be, and
+-- exactly that gap. Asserted as an exact count rather than "some gaps", because
+-- a baseline row going missing must still fail here.
 do $pristine$
-declare v_state jsonb; v_baseline bigint; v_total bigint;
+declare v_state jsonb; v_baseline bigint; v_self bigint; v_total bigint;
 begin
   select count(*) into v_baseline from public.schema_migrations where bundle = 'baseline';
+  select count(*) into v_self     from public.schema_migrations
+   where bundle is null and note = 'recorded by the migration itself' and filename >= '0158';
   select count(*) into v_total    from public.schema_migrations;
 
-  if v_baseline <> v_total then
-    raise exception 'FAIL  0a. % of % ledger rows came from somewhere other than the baseline',
-      v_total - v_baseline, v_total;
+  if v_baseline + v_self <> v_total then
+    raise exception 'FAIL  0a. % of % ledger rows came from somewhere other than the baseline or a migration recording itself',
+      v_total - v_baseline - v_self, v_total;
+  end if;
+  if v_self <> (select count(*) from public.schema_migrations where filename ~ '^[0-9]{4}_' and left(filename, 4) >= '0158') then
+    raise exception 'FAIL  0a2. a migration from 0158 on did not record itself';
   end if;
 
   perform set_config('test.uid', (select v::text from _led where k='ops'), false);
@@ -120,11 +133,11 @@ begin
   v_state := public.fn_platform_schema_state();
   reset role;
 
-  -- No gaps AT ALL is the exact statement. A count check (>= 69) would pass over
-  -- a partially-recorded chain, and passing over a partial revert is a mistake
-  -- this project has made four times.
-  if (v_state->>'gaps_total')::int <> 0 then
-    raise exception 'FAIL  0b. a freshly-migrated database has % gap(s): %',
+  -- The exact gap: 0070 to 0157, which only bundles record, and nothing else. A
+  -- count check (>= 69) would pass over a partially-recorded chain, and passing
+  -- over a partial revert is a mistake this project has made four times.
+  if (v_state->>'gaps_total')::int <> 88 or v_state->'gaps'->>0 <> '0070' then
+    raise exception 'FAIL  0b. a database migrated from the files should be missing exactly 0070 to 0157 (88), and has % gap(s): %',
       v_state->>'gaps_total', v_state->'gaps';
   end if;
   if not exists (select 1 from public.schema_migrations where filename = '0001_core_schema.sql')
@@ -133,6 +146,12 @@ begin
   end if;
 
   raise notice 'PASS  0. the baseline recorded an unbroken chain of % migration(s)', v_total;
+
+  -- Everything below reasons about the baseline chain alone (a gap at 0044, a
+  -- stray row, a replay), so the rows 0158 onward wrote for themselves are set
+  -- aside here, inside this file's transaction, now that they are accounted for.
+  delete from public.schema_migrations
+   where filename >= '0158' and note = 'recorded by the migration itself';
 end $pristine$;
 
 -- --- 1. The table is actually protected --------------------------------------

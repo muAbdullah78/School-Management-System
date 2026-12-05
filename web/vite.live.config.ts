@@ -16,6 +16,7 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { fileURLToPath, URL } from 'node:url'
+import { readFileSync } from 'node:fs'
 
 export default defineConfig({
   root: fileURLToPath(new URL('./tools/live', import.meta.url)),
@@ -35,6 +36,10 @@ export default defineConfig({
     // fetched from it: the client above is not a client.
     'import.meta.env.VITE_SUPABASE_URL': JSON.stringify('https://harness.invalid'),
     'import.meta.env.VITE_SUPABASE_ANON_KEY': JSON.stringify('harness-placeholder-not-a-real-key'),
+    // What vite.config.ts stamps into a real build.
+    'import.meta.env.VITE_APP_VERSION': JSON.stringify(
+      JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version),
+    'import.meta.env.VITE_APP_BUILD': JSON.stringify('live-preview'),
   },
   server: { port: 5199, strictPort: true, host: '127.0.0.1' },
 })

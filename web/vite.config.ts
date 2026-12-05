@@ -1,10 +1,43 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { fileURLToPath, URL } from 'node:url'
+import { readFileSync } from 'node:fs'
+import { execSync } from 'node:child_process'
+
+/**
+ * WHICH APP THIS IS, stamped into every build.
+ *
+ * VERSION: "version" in web/package.json, the one product version. The website,
+ * the Android app (android.yml takes its versionName from the same line, and
+ * refuses a release tag that disagrees) and the database's oldest accepted
+ * version (fn__min_app_version) all speak this number, so "which version is
+ * that phone on?" has one answer everywhere: the offline hello, the operator's
+ * device list, error reports and Google Play.
+ *
+ * BUILD: the commit it was built from, so two deploys of the same version can
+ * be told apart in an error report. Cloudflare and GitHub say which commit;
+ * elsewhere git is asked, and a copy with no git is "dev".
+ */
+const version: string = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version
+
+function buildId(): string {
+  const sha = process.env.WORKERS_CI_COMMIT_SHA || process.env.CF_PAGES_COMMIT_SHA || process.env.GITHUB_SHA
+  let id = sha ? sha.slice(0, 12) : ''
+  if (!id) {
+    try {
+      id = execSync('git rev-parse --short=12 HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim()
+    } catch { /* not a git checkout */ }
+  }
+  return /^[0-9A-Za-z._-]{1,40}$/.test(id) ? id : 'dev'
+}
 
 // https://vitejs.dev/config/
 export default defineConfig({
   plugins: [react()],
+  define: {
+    'import.meta.env.VITE_APP_VERSION': JSON.stringify(version),
+    'import.meta.env.VITE_APP_BUILD': JSON.stringify(buildId()),
+  },
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

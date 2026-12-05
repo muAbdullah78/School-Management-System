@@ -1016,6 +1016,18 @@ select 'unauthenticated callers can run nothing (0071)',
                 p.proname = 'fn_signup_regions'
                 and p.provolatile = 'i'
                 and p.prosrc !~ 'public\.')
+              -- THE THIRD EXEMPTION, 0158, and it earns itself the same way.
+              -- fn_server_info tells the release check and the app which
+              -- migration this database has reached and which app version it
+              -- still accepts. The check that runs before a release has no
+              -- login and must not be given one. Stable, and it reads nothing
+              -- in public but the migration ledger and fn__min_app_version.
+              and not (
+                p.proname = 'fn_server_info'
+                and p.provolatile = 's'
+                and not exists (
+                  select 1 from regexp_matches(p.prosrc, 'public\.(\w+)', 'g') m
+                   where m[1] not in ('schema_migrations', 'fn__min_app_version')))
          ) || ' can be called by an unauthenticated request. Re-run bundle 7. '
            || 'If the name above is fn_signup_plans, it no longer meets the '
            || 'terms of its exemption: it must be stable and must read nothing '
@@ -3564,13 +3576,20 @@ select 'three plans at the agreed prices, and access that runs on what is paid (
            or to_regprocedure('public.fn_signup_school_for_students(text,text,text,text,text,text,integer,integer)') is null
            then 'FAIL: raising an invoice still opens the school and signup cannot take a number of '
                 || 'pupils; apply supabase/bundles/56_three_plans_and_paying_first.sql'
-         when (select count(*) from public.plans
-                where (code = 'starter' and active and student_limit = 280 and price_monthly = 2000
-                       and price_quarterly = 5400 and price_yearly = 20000 and min_students = 1)
-                   or (code = 'growth' and active and student_limit = 1000 and price_monthly = 4000
-                       and price_quarterly = 10800 and price_yearly = 40000 and min_students = 281)
-                   or (code = 'enterprise' and active and by_arrangement and student_limit is null
-                       and min_students = 1001)) <> 3
+         -- price_quarterly (0111), min_students and by_arrangement (0155) are
+         -- read through to_jsonb, not by name: a column named here that the
+         -- database does not have yet fails the WHOLE file when it is parsed,
+         -- before the first WHEN above can say what is missing, and verify.sql
+         -- then prints nothing at all on exactly the database it is for.
+         when (select count(*) from public.plans p
+                where (p.code = 'starter' and p.active and p.student_limit = 280 and p.price_monthly = 2000
+                       and (to_jsonb(p) ->> 'price_quarterly')::numeric = 5400 and p.price_yearly = 20000
+                       and (to_jsonb(p) ->> 'min_students')::integer = 1)
+                   or (p.code = 'growth' and p.active and p.student_limit = 1000 and p.price_monthly = 4000
+                       and (to_jsonb(p) ->> 'price_quarterly')::numeric = 10800 and p.price_yearly = 40000
+                       and (to_jsonb(p) ->> 'min_students')::integer = 281)
+                   or (p.code = 'enterprise' and p.active and (to_jsonb(p) ->> 'by_arrangement')::boolean
+                       and p.student_limit is null and (to_jsonb(p) ->> 'min_students')::integer = 1001)) <> 3
            or exists (select 1 from public.plans where code in ('institution', 'custom') and active)
            then 'FAIL: the price list is not Starter 280 at Rs 2,000 / 5,400 / 20,000, Growth 1,000 '
                 || 'at Rs 4,000 / 10,800 / 40,000 and Enterprise by arrangement. An older bundle '
@@ -3591,13 +3610,18 @@ select 'three plans at the agreed prices, and access that runs on what is paid (
                where n.nspname = 'public' and p.proname = 'fn_platform_grant_student_limit'), '')) = 0
            then 'FAIL: extra room for pupils never ends (an older bundle was pasted after 56); '
                 || 'apply supabase/bundles/56_three_plans_and_paying_first.sql'
-         when exists (select 1 from public.platform_invoices i
-                       where i.kind = 'invoice' and i.voided_at is null
-                         and (select coalesce(sum(a.amount), 0) from public.platform_payment_allocations a
-                               where a.invoice_id = i.id)
-                             + (select coalesce(sum(c.amount + c.tax_amount), 0) from public.platform_invoices c
-                                 where c.credits_invoice_id = i.id and c.voided_at is null)
-                             > i.amount + i.tax_amount + 0.01)
+         -- Run as text (query_to_xml), because platform_payment_allocations
+         -- arrives with 0155: named in the query itself, it fails the whole
+         -- file on any older database, which is the database this file must
+         -- describe. Reached only once the first WHEN has found the table.
+         when (xpath('/row/n/text()', query_to_xml(
+                 'select count(*) as n from public.platform_invoices i
+                   where i.kind = ''invoice'' and i.voided_at is null
+                     and (select coalesce(sum(a.amount), 0) from public.platform_payment_allocations a
+                           where a.invoice_id = i.id)
+                       + (select coalesce(sum(c.amount + c.tax_amount), 0) from public.platform_invoices c
+                           where c.credits_invoice_id = i.id and c.voided_at is null)
+                       > i.amount + i.tax_amount + 0.01', false, true, '')))[1]::text::integer > 0
            then 'FAIL: an invoice has more paid and credited against it than it is for, so '
                 || 'money is missing from a school''s credit. Tell us before changing anything.'
          else 'PASS'
@@ -3656,6 +3680,43 @@ select 'work goes on without the internet (0157)',
                where n.nspname = 'public' and p.proname = 'enforce_school_id'), '')) = 0
            then 'FAIL: fees taken offline while a school was paid up are refused when they arrive '
                 || 'after it locked; apply supabase/bundles/57_the_work_goes_on_without_the_internet.sql'
+         else 'PASS'
+       end
+
+union all
+-- 0158. The app and the release check can ask which migration this database
+-- has reached. Catalogue only (to_regprocedure and the oid form of
+-- has_function_privilege), because calling a function this database might not
+-- have would stop the whole file before it printed a row.
+select 'the app can ask what this database is (0158)',
+       case
+         when to_regprocedure('public.fn_server_info()') is null
+           or not coalesce(has_function_privilege('anon', to_regprocedure('public.fn_server_info()'), 'execute'), false)
+           then 'FAIL: the app cannot tell whether this database is ready for it, and a release '
+                || 'cannot check before it ships; apply '
+                || 'supabase/bundles/58_the_app_and_the_database_keep_in_step.sql'
+         when not exists (select 1 from public.schema_migrations
+                           where filename = '0158_the_app_and_the_database_keep_in_step.sql')
+           then 'FAIL: 0158 is not in the migration record, so this database reports itself as '
+                || 'older than it is and a release would refuse to ship; apply '
+                || 'supabase/bundles/58_the_app_and_the_database_keep_in_step.sql again'
+         else 'PASS'
+       end
+
+union all
+-- 0159. Errors in the app reach the operator, and only from a signed-in user.
+select 'errors in the app reach the operator (0159)',
+       case
+         when to_regclass('public.app_errors') is null
+           or to_regprocedure('public.fn_report_app_error(jsonb)') is null
+           or to_regprocedure('public.fn_platform_app_errors(boolean)') is null
+           then 'FAIL: an error on a phone or in a browser is seen by nobody but the person it '
+                || 'happened to; apply supabase/bundles/58_the_app_and_the_database_keep_in_step.sql'
+         when coalesce(has_function_privilege('anon', to_regprocedure('public.fn_report_app_error(jsonb)'), 'execute'), true)
+           or not coalesce((select c.relrowsecurity from pg_class c
+                             where c.oid = to_regclass('public.app_errors')), false)
+           then 'FAIL: the error log can be written without a login or read past its functions; '
+                || 'apply supabase/bundles/58_the_app_and_the_database_keep_in_step.sql again'
          else 'PASS'
        end
 

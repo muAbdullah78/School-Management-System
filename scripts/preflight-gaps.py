@@ -78,6 +78,9 @@ COVERED = {
         'preflight carries the same check',
     'Every suite again, in reverse order':
         'preflight runs every suite forward and in reverse',
+    'The diagnostics run on a database part-way through the bundles':
+        'preflight builds the same partial databases (bundles 1, 6, 13, 16 and '
+        'all) and runs detect.sql and verify.sql on each',
     'Bundles apply to a database whose function bodies are CRLF':
         'preflight converts the bundles to CRLF, installs from those, checks '
         'the bodies really stored CRLF, and runs verify.sql against them',

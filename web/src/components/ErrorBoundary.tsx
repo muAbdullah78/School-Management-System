@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
+import { reportError } from '@/lib/errorReport'
 
 /**
  * The thing that turns "the app is dead" into "this screen broke, here is why".
@@ -21,10 +22,11 @@ import { useLocation } from 'react-router-dom'
  * WHY IT SHOWS THE ERROR TEXT
  *
  * Normally you hide a stack trace from users. Here the user is a school office
- * three time zones away from anybody who can read a log, and there is no error
- * reporting service in this project. The message on screen IS the bug report:
- * it is written so it can be read down a phone or photographed and sent on
- * WhatsApp, which is how support actually reaches us.
+ * three time zones away from anybody who can read a log. The crash is also
+ * reported to the vendor (lib/errorReport.ts, the console's "App errors" tab),
+ * but the message on screen is still the bug report a school can act on: it is
+ * written so it can be read down a phone or photographed and sent on WhatsApp,
+ * which is how support actually reaches us.
  *
  * It deliberately does NOT show the component stack, which is noise to a
  * non-programmer and can name internal fields. The message and the screen are
@@ -58,10 +60,11 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
-    // Console, not a service: there is no error reporting in this project and
-    // adding one would send a school's data somewhere it has not agreed to.
-    // This is here so that a developer with the browser console open, or a
-    // school reading it out to us, has the stack.
+    // To the vendor's own database, as what broke and where, never what was on
+    // the screen: errorReport.ts says exactly what a report holds and what is
+    // taken out of it, and the server takes it out again. The console line is
+    // for a developer with the browser console open.
+    reportError('crash', error, info.componentStack)
     console.error(`[${this.props.where ?? 'app'}] render failed`, error, info.componentStack)
   }
 

@@ -147,6 +147,7 @@ export const READ_RPCS: ReadonlySet<string> = new Set([
   'fn_school_logins',
   'fn_section_roll_state',
   'fn_section_roster',
+  'fn_server_info',
   'fn_signup_plans',
   'fn_signup_regions',
   'fn_staff_attendance_day',

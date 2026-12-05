@@ -19,7 +19,7 @@
 //   4. the offline copies are refreshed.
 // A device the school has switched off hands in what it holds (the server keeps
 // it for the owner) and then forgets it.
-import { applyCommands, syncHello, COMMAND_VERSION, MAX_BATCH, type ApplyAnswer, type Command,
+import { applyCommands, syncHello, COMMAND_VERSION, MAX_BATCH, ServerError, type ApplyAnswer, type Command,
   type CommandResult, type CommandType, type Hello, type Platform } from './server'
 import { APP_VERSION, compareVersions, newId } from './device'
 import { measure, observe, serverNow, wentBackwards } from './clock'
@@ -94,7 +94,11 @@ export function mayDoOffline(role: string | null | undefined, type: CommandType)
 /** The sentence that stops offline work being saved now, or null if it may be. */
 export function refusalFor(s: UserState, type: CommandType, nowWall: number): string | null {
   const h = s.hello
-  if (!h) return 'This device has not connected to the school yet. Connect to the internet once, and it can then work offline.'
+  // Never had a hello. If the server answered and said why, that is the reason;
+  // only when it could not be reached at all is the internet to blame. A
+  // database without the offline functions used to be reported here as "has
+  // not connected", which sent people checking a phone that was online.
+  if (!h) return s.hello_error ?? 'This device has not connected to the school yet. Connect to the internet once, and it can then work offline.'
   if (s.stopped) return s.stopped
   if (h.revoked) return 'The school has switched this device off, so it cannot save work offline.'
   if (!h.can_write) {
@@ -113,6 +117,26 @@ export function refusalFor(s: UserState, type: CommandType, nowWall: number): st
 }
 
 const MSG_OFFLINE = 'No connection to the server.'
+export const MSG_SERVER_BEHIND = 'This device cannot work offline until the server is updated for this version of the app.'
+
+/**
+ * A hello the server answered with an error, as a sentence for the person.
+ * The functions behind the hello raise sentences written for people, so those
+ * pass through; PostgREST's own answers are about the plumbing and are put into
+ * words here. PGRST202 is the one that matters: the function is not in the
+ * database, so the database is older than this app.
+ */
+export function helloProblem(e: unknown): string {
+  const code = (e as { code?: unknown } | null)?.code
+  if (code === 'PGRST202' || code === '42883') return MSG_SERVER_BEHIND
+  if (typeof code === 'string' && code.startsWith('PGRST3')) {
+    return 'Your sign-in has expired. Sign out and sign in again to work offline.'
+  }
+  if (typeof code === 'string' && code.startsWith('PGRST')) {
+    return 'The server did not answer properly. It will be tried again in a minute.'
+  }
+  return messageOf(e)
+}
 
 function messageOf(e: unknown): string {
   const m = (e as { message?: unknown })?.message
@@ -135,6 +159,14 @@ export interface EngineOptions {
   legacy?: Legacy
   lock?: LockFn
   wall?: () => number
+  /**
+   * Told of a failure that is neither the network nor the server answering:
+   * this code, or the browser's storage, going wrong. The app sends it to the
+   * vendor (lib/errorReport.ts). A server answer is not passed: a sentence is
+   * for the person, and a fault in the database's own code is reported where
+   * every request is watched.
+   */
+  onUnexpected?: (e: unknown) => void
 }
 
 type Listener = () => void
@@ -169,6 +201,20 @@ export class OfflineEngine {
   private changed(): void {
     this.listeners.forEach((l) => l())
     try { this.channel?.postMessage('changed') } catch { /* closed */ }
+  }
+
+  /**
+   * Pass on a failure the vendor should hear of. A lost connection is not one,
+   * nor is anything the server said. A TypeError is passed even though it counts
+   * as a lost connection above: fetch throws one when the network goes, and so
+   * does a fault in this code, and only the second must not go unheard (the
+   * reporter drops the first, by its message). The work itself is safe either
+   * way: it stays in the outbox, to go next time.
+   */
+  private unexpected(e: unknown): void {
+    if (e instanceof ServerError) return
+    if (isNetworkFailure(e) && !(e instanceof TypeError)) return
+    try { this.opts.onUnexpected?.(e) } catch { /* reporting never stops a sync */ }
   }
 
   close(): void {
@@ -237,8 +283,17 @@ export class OfflineEngine {
       hello = await this.api.hello(this.opts.deviceId, this.opts.platform, APP_VERSION, before.receipt_next)
     } catch (e) {
       // Nothing is stopped by a failed hello: the lease from the last one still
-      // holds, and work goes on being saved until it runs out.
-      report.error = isNetworkFailure(e) ? MSG_OFFLINE : messageOf(e)
+      // holds, and work goes on being saved until it runs out. An answer that
+      // said no is kept (hello_error), so a device that has never had a hello
+      // can say why rather than blame the internet.
+      this.unexpected(e)
+      if (isNetworkFailure(e)) {
+        report.error = MSG_OFFLINE
+      } else {
+        report.error = helloProblem(e)
+        const why = report.error
+        await this.store.updateState(user, (s) => ({ ...s, hello_error: why }))
+      }
       this.changed()
       return report
     }
@@ -248,6 +303,7 @@ export class OfflineEngine {
     await this.store.updateState(user, (s) => ({
       ...s,
       hello,
+      hello_error: null,
       clock: measure(hello.server_time, sent, got),
       receipt_next: settleNext(hello.receipt_blocks, s.receipt_next),
       stopped: tooOld ? 'This app is out of date. Update it to carry on working offline.' : null,
@@ -267,6 +323,7 @@ export class OfflineEngine {
     try {
       await this.flush(user, report, hello.revoked)
     } catch (e) {
+      this.unexpected(e)
       report.error = isNetworkFailure(e) ? MSG_OFFLINE : messageOf(e)
     }
 
@@ -295,7 +352,12 @@ export class OfflineEngine {
 
     // 4. The offline copies.
     if (!report.error && after) {
-      try { await after() } catch (e) { report.error = isNetworkFailure(e) ? MSG_OFFLINE : messageOf(e) }
+      try {
+        await after()
+      } catch (e) {
+        this.unexpected(e)
+        report.error = isNetworkFailure(e) ? MSG_OFFLINE : messageOf(e)
+      }
     }
 
     await this.store.updateState(user, (s) => ({

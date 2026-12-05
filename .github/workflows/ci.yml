@@ -433,8 +433,11 @@ jobs:
         # something we never tested. Regenerate and diff.
         run: |
           ./supabase/build-bundles.sh
-          if ! git diff --exit-code --stat supabase/bundles/; then
-            echo "::error::supabase/bundles/ is stale — run ./supabase/build-bundles.sh and commit"
+          # web/src/lib/schemaBundles.ts too: it is how the app, the console and
+          # the check before a production build know which migration the app
+          # needs, and it comes from the same run.
+          if ! git diff --exit-code --stat supabase/bundles/ web/src/lib/schemaBundles.ts; then
+            echo "::error::supabase/bundles/ or web/src/lib/schemaBundles.ts is stale: run ./supabase/build-bundles.sh and commit"
             exit 1
           fi
           echo "bundles are in sync with the migrations"
@@ -589,6 +592,62 @@ jobs:
             exit 1
           fi
           echo "re-pasting every bundle leaves all $(wc -l < /tmp/paste1.txt) function bodies identical"
+      - name: The diagnostics run on a database part-way through the bundles
+        # detect.sql is for a database that is behind, and verify.sql must run
+        # from bundle 13 on, so both have to PRINT on a database stopped part of
+        # the way, not raise. A column or table named directly that the
+        # database does not have yet fails the whole file when it is parsed,
+        # before any CASE can say what is missing, and the operator gets one
+        # error line instead of the list of what to paste.
+        #
+        # Only scripts/preflight.sh used to check this, so it went unnoticed
+        # when the 0155 row in verify.sql named plans.price_quarterly (0111)
+        # and platform_payment_allocations (0155) directly: on bundles 1-16
+        # verify.sql printed nothing at all. The number of rows is the
+        # assertion, because grepping a raise for FAIL finds nothing.
+        run: |
+          want=$(( $(grep -c '^union all' supabase/verify.sql) + 1 ))
+          bad=0
+          for upto in 1 6 13 16; do
+            db="partial_$upto"
+            psql -v ON_ERROR_STOP=1 -q -c "create database $db;"
+            PGDATABASE=$db psql -v ON_ERROR_STOP=1 -q <<'SQL'
+          create schema if not exists auth;
+          create table if not exists auth.users (id uuid primary key, email text,
+            raw_user_meta_data jsonb default '{}'::jsonb, raw_app_meta_data jsonb default '{}'::jsonb,
+            last_sign_in_at timestamptz, encrypted_password text, created_at timestamptz default now());
+          create or replace function auth.uid() returns uuid language sql stable as $$ select null::uuid $$;
+          do $$ begin
+            if not exists (select 1 from pg_roles where rolname='anon') then create role anon nologin; end if;
+            if not exists (select 1 from pg_roles where rolname='authenticated') then create role authenticated nologin; end if;
+            if not exists (select 1 from pg_roles where rolname='service_role') then create role service_role nologin; end if;
+          end $$;
+          alter default privileges in schema public grant all on tables to postgres, anon, authenticated, service_role;
+          alter default privileges in schema public grant all on functions to postgres, anon, authenticated, service_role;
+          alter default privileges in schema public grant all on sequences to postgres, anon, authenticated, service_role;
+          SQL
+            for b in $(ls supabase/bundles/*.sql | sort -V | awk -F/ -v n="$upto" '{ x = $NF; sub(/_.*/, "", x); if (x + 0 <= n + 0) print }'); do
+              PGDATABASE=$db PGOPTIONS='-c client_min_messages=warning' \
+                psql -v ON_ERROR_STOP=1 -q --single-transaction -f "$b" >/dev/null
+            done
+            files="supabase/repair/detect.sql"
+            [ "$upto" -ge 13 ] && files="$files supabase/verify.sql"
+            for f in $files; do
+              out=$(PGDATABASE=$db psql -q -f "$f" 2>&1)
+              if printf '%s\n' "$out" | grep -qE '^(psql:|ERROR)'; then
+                echo "::error::${f##*/} raised on a database holding bundles 1-$upto"
+                printf '%s\n' "$out" | grep -E '^(psql:|ERROR)' | head -3
+                bad=1; continue
+              fi
+              rows=$(printf '%s\n' "$out" | sed -n 's/^(\([0-9]\+\) rows\?)$/\1/p' | tail -1)
+              if [ "$f" = supabase/verify.sql ] && [ "${rows:-0}" != "$want" ]; then
+                echo "::error::verify.sql printed ${rows:-0} rows on bundles 1-$upto, expected $want"
+                bad=1
+              fi
+              echo "   ${f##*/} on bundles 1-$upto: printed, no raise"
+            done
+          done
+          exit $bad
       - name: Bundles apply to a database whose function bodies are CRLF
         # THE INSTALL A SCHOOL ACTUALLY PERFORMS, ON THE LINE ENDINGS A SCHOOL
         # ACTUALLY HAS. Everything above this line builds a database by feeding
@@ -710,6 +769,15 @@ jobs:
             [ "$n" \> "0049" ] || continue
             grep -q "$n" supabase/verify.sql || { echo "verify.sql never mentions $n"; fail=1; }
             grep -q "'${n}_" supabase/repair/detect.sql || { echo "detect.sql does not check $n"; fail=1; }
+            # From 0158 a migration records ITSELF in the ledger. detect.sql
+            # tells a school to paste a missing migration file on its own, and
+            # only a bundle used to record anything, so a database that was up
+            # to date reported itself older than it was. fn_server_info reads
+            # that number and the release check refuses to ship on it.
+            if [ "$n" \> "0157" ]; then
+              grep -q "fn_record_migration(" "$f" && grep -q "'$(basename "$f")'" "$f" \
+                || { echo "$(basename "$f") does not record itself in the migration ledger"; fail=1; }
+            fi
           done
           if [ "$fail" = 1 ]; then
             echo "::error::the install checks and the repair files have drifted apart"
@@ -2707,6 +2775,15 @@ jobs:
         # owner, an offline admission keeps its id and is never made twice, and
         # the screens' payment and admission functions answer as before.
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/the_work_goes_on_without_the_internet.sql
+
+      - name: The app and the database keep in step, and app errors reach the operator
+        # 0158 and 0159. fn_server_info says which migration the database has
+        # reached and which app it accepts, to anyone, and reads nothing else;
+        # the migrations record themselves; an error report is accepted only
+        # from a signed-in user, scrubbed on arrival, counted when it repeats and
+        # capped per school; only the operator reads the reports or marks one
+        # fixed, and a fixed error still arriving from the same build stays fixed.
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/the_app_and_the_database_keep_in_step.sql
 
       - name: Student list — does the fast balance equal the real one?
         # fn_student_list recomputes each balance SET-BASED rather than calling

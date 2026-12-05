@@ -309,6 +309,18 @@ def main() -> int:
              p.proname = 'fn_signup_regions'
              and p.provolatile = 'i'
              and p.prosrc !~ 'public\\.')
+           -- 0158. Which migration this database has reached and which app
+           -- version it still accepts, for the check that runs before a
+           -- release (it has no login and must not be given one) and for the
+           -- app before sign-in. Stable, and it reads nothing in public but the
+           -- migration ledger and fn__min_app_version, checked here rather than
+           -- asserted.
+           and not (
+             p.proname = 'fn_server_info'
+             and p.provolatile = 's'
+             and not exists (
+               select 1 from regexp_matches(p.prosrc, 'public\\.(\\w+)', 'g') m
+                where m[1] not in ('schema_migrations', 'fn__min_app_version')))
          order by 1
     """)]
     if anon_callable:
@@ -327,7 +339,9 @@ def main() -> int:
               '\nIf the name above is fn_signup_plans or fn_signup_regions, it '
               'has stopped meeting the '
               'terms of its exemption: it must be stable or immutable, and must '
-              'reference nothing in public except plans and fn__plan_price.',
+              'reference nothing in public except plans and fn__plan_price. If it '
+              'is fn_server_info, it must be stable and reference nothing in public '
+              'except schema_migrations and fn__min_app_version.',
               file=sys.stderr)
         return 1
 

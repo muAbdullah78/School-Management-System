@@ -473,7 +473,19 @@ with sig(migration, object, present) as (values
             and not (
               p.proname = 'fn_signup_regions'
               and p.provolatile = 'i'
-              and p.prosrc !~ 'public\.'))
+              and p.prosrc !~ 'public\.')
+            -- THE THIRD EXEMPTION, 0158, and it earns itself the same way.
+            -- fn_server_info tells the release check and the app which
+            -- migration this database has reached and which app version it
+            -- still accepts. The check that runs before a release has no login
+            -- and must not be given one. Stable, and it reads nothing in public
+            -- but the migration ledger and fn__min_app_version.
+            and not (
+              p.proname = 'fn_server_info'
+              and p.provolatile = 's'
+              and not exists (
+                select 1 from regexp_matches(p.prosrc, 'public\.(\w+)', 'g') m
+                 where m[1] not in ('schema_migrations', 'fn__min_app_version'))))
          and exists (select 1 from pg_proc p
                       join pg_namespace n on n.oid = p.pronamespace
                       where n.nspname = 'public' and p.proname = 'fn_signup_school'
@@ -1407,7 +1419,23 @@ with sig(migration, object, present) as (values
                 join pg_namespace n2 on n2.oid = p.pronamespace
                where n2.nspname = 'public'
                  and p.proname in ('fn_record_payment', 'fn_record_family_payment', 'fn_admit_student')
-                 and p.prosrc like '%app.offline_receipt_no%') = 3))
+                 and p.prosrc like '%app.offline_receipt_no%') = 3)),
+  -- 0158's signature is the function the app and the release check ask, and it
+  -- being callable without a login. The oid forms of to_regprocedure and
+  -- has_function_privilege, because the text forms raise on a database that
+  -- does not have the function, and this file is one statement.
+  ('0158_the_app_and_the_database_keep_in_step',
+     'fn_server_info, callable without a login',
+     (select to_regprocedure('public.fn_server_info()') is not null
+         and has_function_privilege('anon', to_regprocedure('public.fn_server_info()'), 'execute'))),
+  -- 0159's signature is the error table, its one way in, that way being closed
+  -- to a request with no login, and the operator's view of it.
+  ('0159_when_the_app_breaks_we_hear_of_it',
+     'app_errors, fn_report_app_error for signed-in users only, fn_platform_app_errors',
+     (select to_regclass('public.app_errors') is not null
+         and to_regprocedure('public.fn_report_app_error(jsonb)') is not null
+         and not has_function_privilege('anon', to_regprocedure('public.fn_report_app_error(jsonb)'), 'execute')
+         and to_regprocedure('public.fn_platform_app_errors(boolean)') is not null))
 )
 select migration,
        object                                   as looked_for,

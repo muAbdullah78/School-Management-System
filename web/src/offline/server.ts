@@ -9,6 +9,23 @@
 // live beside this file, not in it.
 import { requireSupabase } from '@/lib/supabase'
 
+/**
+ * The server answered with an error. The code is kept: PGRST202 means the
+ * function is not in this database at all (it has not been updated for this
+ * app), which is a different thing to tell a person from a refusal or a lost
+ * connection, and the message alone cannot tell them apart.
+ */
+export class ServerError extends Error {
+  constructor(message: string, readonly code: string | null) {
+    super(message)
+    this.name = 'ServerError'
+  }
+}
+
+function fail(error: { message: string; code?: string | null }): never {
+  throw new ServerError(error.message, error.code || null)
+}
+
 /** The command types the server understands, release 1. */
 export type CommandType =
   | 'attendance.day'
@@ -69,7 +86,7 @@ export async function syncHello(
     p_app_version: appVersion,
     p_receipt_next: receiptNext,
   })
-  if (error) throw new Error(error.message)
+  if (error) fail(error)
   return data as Hello
 }
 
@@ -115,7 +132,7 @@ export async function applyCommands(deviceId: string, commands: Command[]): Prom
     p_device_id: deviceId,
     p_commands: commands,
   })
-  if (error) throw new Error(error.message)
+  if (error) fail(error)
   return data as ApplyAnswer
 }
 
@@ -149,7 +166,7 @@ export interface SchoolDevice {
 export async function schoolDevices(): Promise<SchoolDevice[]> {
   const sb = requireSupabase()
   const { data, error } = await sb.rpc('fn_school_devices')
-  if (error) throw new Error(error.message)
+  if (error) fail(error)
   return (data ?? []) as SchoolDevice[]
 }
 
@@ -163,7 +180,7 @@ export async function revokeDevice(
     p_user_id: userId,
     p_reason: reason,
   })
-  if (error) throw new Error(error.message)
+  if (error) fail(error)
   return data as { revoked: boolean; already: boolean }
 }
 
@@ -189,13 +206,13 @@ export interface OfflineReviewItem {
 export async function offlineReview(includeReviewed = false): Promise<OfflineReviewItem[]> {
   const sb = requireSupabase()
   const { data, error } = await sb.rpc('fn_offline_review', { p_include_reviewed: includeReviewed })
-  if (error) throw new Error(error.message)
+  if (error) fail(error)
   return (data ?? []) as OfflineReviewItem[]
 }
 
 export async function offlineDismiss(commandId: string): Promise<boolean> {
   const sb = requireSupabase()
   const { data, error } = await sb.rpc('fn_offline_dismiss', { p_command_id: commandId })
-  if (error) throw new Error(error.message)
+  if (error) fail(error)
   return Boolean((data as { dismissed?: boolean } | null)?.dismissed)
 }

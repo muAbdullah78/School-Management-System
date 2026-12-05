@@ -57,6 +57,16 @@ priority: 0.3
         version), and when.
       </li>
       <li>
+        <b>Error reports:</b> when something in the software goes wrong, it tells
+        us what went wrong and where: the error message, the part of the software
+        and the screen it happened on, the app's version, the kind of browser or
+        phone, and the school and role of the login (not who it was). Nothing
+        anybody typed is sent, and anything that looks like an email address, a
+        phone or CNIC number or a sign-in code is removed before it is kept. We use
+        these only to find and fix faults, and each is deleted once it has not
+        happened again for 90 days.
+      </li>
+      <li>
         <b>The school's account with us:</b> its plan, invoices and payments.
       </li>
     </ul>

@@ -99,7 +99,7 @@ step() {
 
 echo "== the cheap ones =="
 step "bundles are in sync with the migrations" bash -c \
-  './supabase/build-bundles.sh >/dev/null && git diff --exit-code --stat supabase/bundles/'
+  './supabase/build-bundles.sh >/dev/null && git diff --exit-code --stat supabase/bundles/ web/src/lib/schemaBundles.ts'
 step "no em dashes" python3 scripts/check-no-emdash.py
 step "the pasted files survive being pasted" python3 scripts/check-pasteable.py
 step "RAISE takes a bare %" python3 scripts/check-raise-format.py
@@ -254,7 +254,7 @@ SQL
     done
     [ "$ok" = 1 ] && printf '%-52s ok\n' "$mode apply cleanly"
 
-    # TWO NAMED EXEMPTIONS, and they are excluded here by name only. The SHAPE of
+    # THREE NAMED EXEMPTIONS, and they are excluded here by name only. The SHAPE of
     # the exemption (fn_signup_plans must be stable and must touch nothing in
     # public but the published price list) is asserted by verify.sql's 0071 row
     # and by detect.sql's 0071 signature, both of which run below on this same
@@ -272,7 +272,11 @@ SQL
     # territories. It exists so the form and the check constraint on
     # schools.region cannot disagree about a spelling and refuse a signup at the
     # last step of a six-field form.
-    n=$(psql -tA -d "$db" -c "select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and has_function_privilege('anon', p.oid,'execute') and p.proname not in ('fn_signup_plans','fn_signup_regions')" 2>/dev/null)
+    #
+    # fn_server_info (0158) is the third: which migration the database has
+    # reached and which app version it still accepts, for the release check,
+    # which has no login. Its shape is asserted in the same three places.
+    n=$(psql -tA -d "$db" -c "select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and has_function_privilege('anon', p.oid,'execute') and p.proname not in ('fn_signup_plans','fn_signup_regions','fn_server_info')" 2>/dev/null)
     if [ "${n:-1}" = 0 ]; then printf '%-52s ok\n' "$mode: anon can execute nothing but the price list"
     else printf '%-52s FAIL (%s open)\n' "$mode: anon can execute nothing" "$n"; fails=$((fails + 1)); fi
 

@@ -4,13 +4,23 @@ import type { Platform } from './server'
 import { isNativeApp } from '@/native/native'
 
 /**
- * The version of this app as far as working offline is concerned. The server
- * answers every hello with the oldest version it still accepts
- * (fn__min_app_version), and an older app stops sending rather than send a
- * command the server would read differently. Raise it with a release that
- * changes what a command means.
+ * The version of this app: "version" in web/package.json, stamped in by
+ * vite.config.ts. ONE number for the website, the Android app (its Google Play
+ * versionName is the same line) and the Windows program, which opens the
+ * website. The server answers every hello with the oldest version it still
+ * accepts (fn__min_app_version), and an older app stops sending rather than
+ * send a command the server would read differently; the same comparison runs
+ * when the app starts (lib/serverInfo.ts) and before a production build
+ * (scripts/check-live-schema.mjs). Raise fn__min_app_version only in the
+ * migration that ships with a release whose commands mean something new.
+ *
+ * '0.0.0' only where nothing stamped it (a test runner without the config):
+ * older than anything a database accepts, so it can never pass for current.
  */
-export const APP_VERSION = '1.0.0'
+export const APP_VERSION: string = import.meta.env.VITE_APP_VERSION ?? '0.0.0'
+
+/** Which build this is: the commit it was made from, or "dev". */
+export const APP_BUILD: string = import.meta.env.VITE_APP_BUILD ?? 'dev'
 
 const DEVICE_KEY = 'sm.device_id'
 let sessionOnlyId: string | null = null

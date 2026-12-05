@@ -2409,3 +2409,53 @@ export async function revokeDiscount(schoolId: string, reason: string): Promise<
   })
   if (error) throw new Error(error.message)
 }
+
+/**
+ * Errors the app reported from schools' screens (0159, lib/errorReport.ts).
+ *
+ * One row per error, per build, per school, with how many times it happened.
+ * Nothing a person typed is in one: the app leaves it out and the database
+ * takes out anything shaped like an email address, a phone or CNIC number or
+ * a login token again on arrival. The open ones come first, newest first, at
+ * most 300.
+ */
+export interface AppError {
+  id: number
+  fingerprint: string
+  kind: 'crash' | 'error' | 'rejection' | 'sync'
+  platform: 'web' | 'android' | 'windows'
+  app_version: string
+  build: string
+  message: string
+  stack: string | null
+  route: string | null
+  school_id: string | null
+  school_name: string | null
+  role: string | null
+  user_agent: string | null
+  occurrences: number
+  first_seen: string
+  last_seen: string
+  resolved_at: string | null
+}
+
+export async function platformAppErrors(includeFixed = false): Promise<AppError[]> {
+  const sb = requireSupabase()
+  const { data, error } = await sb.rpc('fn_platform_app_errors', { p_include_resolved: includeFixed })
+  if (error) throw new Error(error.message)
+  return (data ?? []) as AppError[]
+}
+
+/**
+ * "Mark fixed": the same error from the same build, at every school, since it
+ * is one bug wherever it happened. Returns how many rows that closed. A repeat
+ * from that build keeps counting under the fixed row (the build is still on
+ * somebody's phone); from a new build it is a new row, which is the regression
+ * worth seeing.
+ */
+export async function resolveAppError(id: number): Promise<number> {
+  const sb = requireSupabase()
+  const { data, error } = await sb.rpc('fn_platform_resolve_app_error', { p_error_id: id })
+  if (error) throw new Error(error.message)
+  return (data ?? 0) as number
+}

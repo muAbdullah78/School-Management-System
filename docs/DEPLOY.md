@@ -142,7 +142,44 @@ needs it absent. Create `web/public/_redirects` containing:
 Do not commit that file while deploying to Workers — it breaks the deploy (see
 above).
 
+### The database comes first: the check before every production build
+
+The website deploys itself the moment a change reaches `main`. The database
+changes only when you paste a bundle. So `npm run build` starts by asking the
+live database which migration it has reached (`fn_server_info`, added by
+bundle 58), and **stops the build if the database is behind the code**. The
+version already live stays live; nothing half-works.
+
+When it stops, the build log says exactly what to do, for example:
+
+```
+The live database has migrations up to 0156; this version of the app needs 0159.
+The version already live stays live. To ship this one, paste these into the Supabase SQL editor,
+one at a time, in this order, pressing Run for each:
+    supabase/bundles/57_the_work_goes_on_without_the_internet.sql
+    supabase/bundles/58_the_app_and_the_database_keep_in_step.sql
+Then run supabase/verify.sql, and start this build again (Cloudflare: Retry build; ...).
+```
+
+So the order is always: **paste the new bundles, then merge** (or merge, read
+the failed build, paste, and press **Retry build**).
+
+- It runs only for the production branch (`main`; set `SCHEMA_GATE_BRANCH` if
+  yours is different) and for the Android release. Pull requests, preview
+  branches and builds on your own computer skip it.
+- It **fails closed**: if it cannot reach the database, the build stops rather
+  than guess. If the database is down and a deploy truly cannot wait, add the
+  build variable `SCHEMA_GATE` = `off`, deploy, and **remove it afterwards**.
+- It also refuses a build whose app version the database no longer accepts.
+- The operator console shows the same comparison at the top of the page, and
+  names the bundle files to paste when the database is behind.
+
 ### If the deploy fails
+
+**`live database check: this build was stopped before anything was deployed`**
+The database is behind this version of the code. Do what the lines under it
+say (paste the named bundles, then run `supabase/verify.sql`), then **Retry
+build**. See the section above.
 
 **`Invalid _redirects configuration: Infinite loop detected in this rule`**
 

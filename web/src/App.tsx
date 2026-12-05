@@ -3,6 +3,7 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClient } from '@/lib/queryClient'
 import { AuthProvider } from '@/auth/AuthProvider'
 import { OfflineProvider } from '@/offline/OfflineProvider'
+import { ServerCompatProvider } from '@/components/ServerCompat'
 import { OfflineWorkPage } from '@/pages/OfflineWorkPage'
 import { AppShell } from '@/components/AppShell'
 import { ProtectedRoute } from '@/components/ProtectedRoute'
@@ -74,6 +75,9 @@ export default function App() {
        thing between any other error and a blank white page. */
     <ErrorBoundary where="the app">
       <QueryClientProvider client={queryClient}>
+        {/* Asks the database what it is, before anybody signs in, so an app
+            and a database that do not fit are said to, once, at the top. */}
+        <ServerCompatProvider>
         <AuthProvider>
           {/* Inside the auth provider (it works for whoever is signed in) and
               outside the router, so a sync keeps running across screens. */}
@@ -256,6 +260,7 @@ export default function App() {
           </BrowserRouter>
           </OfflineProvider>
         </AuthProvider>
+        </ServerCompatProvider>
       </QueryClientProvider>
     </ErrorBoundary>
   )

@@ -28,6 +28,7 @@ import { describe, expect, it, vi, beforeAll, afterEach } from 'vitest'
 import { createElement, type ComponentType } from 'react'
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { REQUIRED_SCHEMA } from '@/lib/schemaBundles'
 import { MemoryRouter } from 'react-router-dom'
 import { fakeSupabase, type FakeOptions } from './fakeSupabase'
 import { AuthContext, type Profile } from '@/auth/AuthProvider'
@@ -54,6 +55,8 @@ vi.mock('@/lib/config', async (importOriginal) => ({
 // re-mocking the module (vi.mock is hoisted and cannot close over a test's
 // local state).
 const current: { opts: FakeOptions } = { opts: {} }
+/** The ledger's newest file on a database that has what this build needs. */
+const HEALTHY_LATEST = `${String(REQUIRED_SCHEMA).padStart(4, '0')}_x.sql`
 vi.mock('@/lib/supabase', () => ({
   get supabase() { return fakeSupabase(current.opts) },
   isConfigured: true,
@@ -371,7 +374,9 @@ describe('the operator console', () => {
       discounted: 0, outstanding_total: 0, voided: 0,
       tax_certificates_awaited: 0, schools_owing: [],
     },
-    fn_platform_schema_state: { applied_count: 40, latest: '0107_x.sql', gaps: [], gaps_total: 0 },
+    // A healthy database: it has the migration this build needs, so the
+    // console's comparison with REQUIRED_SCHEMA calls it up to date.
+    fn_platform_schema_state: { applied_count: 40, latest: HEALTHY_LATEST, gaps: [], gaps_total: 0 },
     fn_platform_due_soon: [],
     fn_platform_payment_claims: [],
     fn_platform_settings: { missing: [] },
@@ -609,13 +614,13 @@ describe('the operator console', () => {
     const { PlatformPage } = await import('@/pages/platform/PlatformPage')
     const { queryByText, container } = await mount(PlatformPage)
     expect(queryByText(/Database up to date/i)).not.toBeNull()
-    const filename = queryByText(/0107_x/)
+    const filename = queryByText(new RegExp(HEALTHY_LATEST.replace('.sql', '')))
     expect(filename).not.toBeNull()
     const details = filename!.closest('details')
     expect(details).not.toBeNull()
     expect(details!.hasAttribute('open')).toBe(false)
     // And nothing in the page's own summary line mentions it.
-    expect(container.querySelector('summary')?.textContent ?? '').not.toMatch(/0107_x/)
+    expect(container.querySelector('summary')?.textContent ?? '').not.toMatch(/_x/)
   })
 
   it('shows a tab when somebody can sign in and has no school', async () => {
