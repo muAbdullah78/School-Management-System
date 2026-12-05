@@ -2092,7 +2092,7 @@ select 'the school keeps its own keys, and only its own (0116)',
                        where attrelid = to_regclass('public.login_secrets')
                          and attname = 'school_id' and not attisdropped)
            then 'FAIL - the password store has grown a school_id column, which '
-                || 'puts every school''s assigned passwords into the vendor '
+                || 'puts every school''s assigned passwords in the vendor '
                 || 'offboarding export. That column must not exist.'
          else 'PASS'
        end
@@ -2385,7 +2385,7 @@ union all
 -- record of who closed a register or locked a test at all, which is a worse
 -- state than the one this migration is fixing, and it is reachable by applying
 -- half the bundle.
-select 'the register is not copied into the audit log (0126)',
+select 'the register is not copied to the audit log (0126)',
        case when position('0126' in
               coalesce(pg_get_functiondef('public.audit_trigger()'::regprocedure), '')) = 0
          then 'FAIL: every attendance mark and every finalised day writes a '
@@ -2725,7 +2725,7 @@ select 'a teacher''s reach, and the lock (0129)',
                    and not exists (select 1 from pg_trigger t
                                     where t.tgrelid = con.confrelid and not t.tgisinternal
                                       and t.tgtype & 8 = 8 and t.tgtype & 2 = 2))
-                || ' cascade into a table that can be locked and refuse nothing '
+                || ' cascade to a table that can be locked and refuse nothing '
                 || 'before doing it, so one delete destroys finalised marks; '
                 || 're-apply '
                 || 'supabase/bundles/35_the_register_belongs_to_a_class.sql'
@@ -2783,7 +2783,7 @@ select 'a discount survives to the next invoice (0131)',
          when to_regclass('public.discount_codes') is null
            or to_regclass('public.subscription_discounts') is null
            then 'FAIL: there is no way to record a discount, so every deal is a '
-                || 'figure typed into one invoice and the school pays full price '
+                || 'figure typed on one invoice and the school pays full price '
                 || 'at renewal; apply '
                 || 'supabase/bundles/37_a_discount_and_a_plan_you_can_choose.sql'
          -- THE ONE THAT GOES WRONG SILENTLY. Every invoice comes out of

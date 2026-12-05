@@ -1005,7 +1005,7 @@ with sig(migration, object, present) as (values
   -- at all, and `assessments` carries no audit trigger of its own to fall back
   -- on. That state is worse than the one 0126 fixes and it is reachable, so it
   -- reads as MISSING rather than as present.
-  ('0126_the_register_was_written_twice', 'the register is not copied into the audit log',
+  ('0126_the_register_was_written_twice', 'the register is not copied to the audit log',
      position('0126' in coalesce(
        pg_get_functiondef('public.audit_trigger()'::regprocedure), '')) > 0
      and position('ATTENDANCE_FINALIZE' in coalesce(pg_get_functiondef(
