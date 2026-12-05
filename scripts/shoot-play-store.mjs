@@ -9,6 +9,12 @@
 // rendered AS THE ANDROID APP (window.Capacitor present), so they show what the
 // app shows: no prices, no bank details, the in-app subscription wording.
 // Google asks for JPEG or PNG without transparency, 9:16 at 1080x1920 here.
+//
+// EACH ONE CARRIES A CAPTION, in English, above the screen. A store listing is
+// scrolled past at thumbnail size, where a bare screen of a table says nothing;
+// the caption says what the screen is for. Every caption is something the
+// screen under it shows, and none promises more: the offline claim is the
+// register, which the offline engine really does keep (web/src/offline).
 import { createRequire } from 'node:module'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
@@ -31,17 +37,39 @@ mkdirSync(resolve(OUT, 'screenshots'), { recursive: true })
 // field draws the app's own frame around the screen; the parent portal has its
 // own layout and no staff frame.
 const SHOTS = [
-  ['teacher-home', '1-a-teachers-day', true],
-  ['attendance-mark', '2-the-register', true],
-  ['attendance', '3-the-whole-school-today', true],
-  ['fees-pending', '4-fees', true],
-  ['exams2-marks-grid', '5-marks-and-results', true],
-  ['portal', '6-the-parent-portal', false],
+  ['teacher-home', '1-a-teachers-day', true, "A teacher's whole day on one screen"],
+  ['attendance-mark', '2-the-register', true, 'Mark the register, even with no internet'],
+  ['attendance', '3-the-whole-school-today', true, 'Who is in today, class by class'],
+  ['fees-pending', '4-fees', true, 'See who has paid and who still owes'],
+  ['exams2-marks-grid', '5-marks-and-results', true, 'Exams, marks and result cards in one place'],
+  ['portal', '6-the-parent-portal', false, 'Parents see fees, attendance and results'],
 ]
 
 const browser = await chromium.launch()
 
-for (const [scene, name, shell] of SHOTS) {
+/** The screen inside a phone outline, under its caption, on the mark's colour. */
+async function withCaption(screen, caption) {
+  const page = await browser.newPage({ viewport: { width: 360, height: 640 }, deviceScaleFactor: 3 })
+  await page.setContent(`<!doctype html><style>
+    html,body{margin:0;width:360px;height:640px;overflow:hidden;background:${PLATE};font-family:Inter,'Segoe UI',Roboto,Arial,sans-serif}
+    h1{box-sizing:border-box;margin:0;padding:26px 26px 0;height:112px;color:#fff;font-size:24px;font-weight:700;line-height:30px;letter-spacing:-0.01em;text-align:center}
+    .phone{position:absolute;left:34px;top:112px;width:280px;height:498px;border:6px solid #0f172a;border-radius:24px;overflow:hidden;background:#fff;box-shadow:0 12px 32px rgba(15,23,42,.35)}
+    .phone img{display:block;width:280px;height:498px}
+  </style><h1><span></span></h1><div class="phone"><img></div>`)
+  await page.evaluate(([text, src]) => {
+    document.querySelector('h1 span').textContent = text
+    const img = document.querySelector('img')
+    return new Promise((done) => { img.onload = done; img.src = src })
+  }, [caption, `data:image/png;base64,${screen.toString('base64')}`])
+  // The text itself, not the box around it: two lines of 30px at most.
+  const lines = await page.evaluate(() => Math.round(document.querySelector('h1 span').getClientRects().length))
+  if (lines > 2) throw new Error(`the caption "${caption}" does not fit in two lines (${lines})`)
+  const out = await page.screenshot({ type: 'jpeg', quality: 90 })
+  await page.close()
+  return out
+}
+
+for (const [scene, name, shell, caption] of SHOTS) {
   const page = await browser.newPage({ viewport: { width: 360, height: 640 }, deviceScaleFactor: 3 })
   await page.addInitScript(() => { window.Capacitor = { isNativePlatform: () => true } })
   await page.goto(`${BASE}?scene=${scene}${shell ? '&shell=1' : ''}`, { waitUntil: 'networkidle' })
@@ -56,8 +84,8 @@ for (const [scene, name, shell] of SHOTS) {
     throw new Error(`${scene} shows payment details, which the Android app must not`)
   }
   const file = resolve(OUT, 'screenshots', `${name}.jpg`)
-  await page.screenshot({ path: file, type: 'jpeg', quality: 90 })
-  console.log(`  mobile/store/screenshots/${name}.jpg`)
+  writeFileSync(file, await withCaption(await page.screenshot({ type: 'png' }), caption))
+  console.log(`  mobile/store/screenshots/${name}.jpg  "${caption}"`)
   await page.close()
 }
 

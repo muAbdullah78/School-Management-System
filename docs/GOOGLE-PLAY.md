@@ -295,7 +295,7 @@ Left menu, **Grow users**, **Store presence**, **Main store listing**:
 |---|---|
 | App icon (512 x 512) | `mobile/store/icon-512.png` |
 | Feature graphic (1024 x 500) | `mobile/store/feature-graphic.png` |
-| Phone screenshots (2 to 8) | all six in `mobile/store/screenshots/`, in their numbered order |
+| Phone screenshots (2 to 8) | all six in `mobile/store/screenshots/`, in their numbered order. Each carries its caption in English above the screen, so nothing needs typing here |
 | 7-inch and 10-inch tablet screenshots | optional; leave empty |
 
 Press **Save**.
