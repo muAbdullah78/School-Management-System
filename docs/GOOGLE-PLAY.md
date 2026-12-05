@@ -66,8 +66,15 @@ commonest reasons an app is rejected.
 The marketing site is deployed separately from the app (`docs/DEPLOY.md`,
 "Deploying the marketing site").
 
-- **If the site's Cloudflare project is connected to GitHub:** merge this
-  branch into `main`; Cloudflare rebuilds by itself. Wait two minutes.
+**First, merge the changes into `main`** (this is also needed for step 4). On
+GitHub, open the repository; a yellow bar offers the branch
+`claude/adoring-goldberg-eucj36`: **Compare & pull request**, **Create pull
+request**, then **Merge pull request**, **Confirm merge**. (No bar: **Pull
+requests**, **New pull request**, base `main`, compare
+`claude/adoring-goldberg-eucj36`.)
+
+- **If the site's Cloudflare project is connected to GitHub:** Cloudflare
+  rebuilds by itself after the merge. Wait two minutes.
 - **If you uploaded it by hand:** Cloudflare dashboard, **Workers & Pages**,
   the site's project, **Create deployment** (or **Upload assets**), and upload
   the whole `site/` folder from this repository after merging.
@@ -140,7 +147,7 @@ Delete `upload.b64.txt` afterwards. Never commit `upload.jks` to the repository.
 
 ## 4. Build the signed app bundle
 
-1. Merge this branch into `main` (the pull request on GitHub, **Merge**).
+1. Make sure the changes are merged into `main` (step 2).
 2. GitHub, **Actions**, **Android app** in the list on the left, **Run
    workflow**, branch `main`, **Run workflow**.
 3. Wait about ten minutes for a green tick. Open the run, scroll to
