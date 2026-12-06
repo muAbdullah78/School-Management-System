@@ -17,7 +17,7 @@ being public.
 | 3 | Make the upload key and tell GitHub about it | you, once |
 | 4 | Build the signed app bundle (`.aab`) | GitHub, one click |
 | 5 | Make the demo school Google's reviewer signs in to | you, in Supabase and the app |
-| 6 | Create the app in Play Console and fill in every form | you, using the answers below |
+| 6 | Create the app in Play Console, fill in every form, declare trader status | you, using the answers below |
 | 7 | The closed test: 12 testers, 14 days | you and your testers |
 | 8 | Apply for production, and release | you |
 | 9 | Every later update | you, 10 minutes |
@@ -382,6 +382,21 @@ Press **Save**, then **Submit** on the summary.
 
 **Production**, **Countries / regions**: add Pakistan (and any others you sell
 in). You can do this now or at step 8.
+
+### 6f. Trader status (once, for the whole developer account)
+
+Google asks every developer account to declare whether it is a **trader**, by
+**1 February 2027**. Play Console shows it as a banner, **Declare your trader
+status**, **Get started** (also under **Manage account**). Until it is done,
+Google may block updates and, after the deadline, remove the account's apps.
+
+Schools pay for The School Manager, which is commercial activity, so the
+honest answer is **Trader**. Google treats declaring "non-trader" to avoid the
+checks as a policy violation that can suspend the account. As a trader on a
+personal account, Google verifies the details and shows a contact phone number
+(and, from March 2027, an address) on the app's store page. The declaration
+covers every app on the account, not only this one. Google's own page:
+<https://support.google.com/googleplay/android-developer/answer/17594752>.
 
 ## 7. The closed test: 12 testers, 14 days
 
